@@ -102,6 +102,16 @@
           @if (d.assistidoId) {
             <button type="button" class="link" (click)="abrirFichaDoAtendido(d.assistidoId)">Abrir ficha do atendido</button>
           }
+          @if (previaDesfazer(); as previa) {
+            @if (previa.permitido) {
+              <span class="acoes-aviso">
+                <app-button variant="secondary" size="sm" (click)="confirmandoDesfazer.set(true)">Desfazer aprovação</app-button>
+                <span class="dica-aviso">Aprovou por engano? A inscrição volta para a lista de espera.</span>
+              </span>
+            } @else if (previa.impedimento) {
+              <span class="acoes-aviso dica-aviso">Não dá para desfazer a aprovação: {{ previa.impedimento }}</span>
+            }
+          }
         </span>
       </div>
     } @else if (d.status === 'DESCARTADO') {
@@ -110,6 +120,10 @@
         <span>
           Reprovado por {{ d.revisadoPorNome || 'equipe' }} em {{ d.revisadoEm | date: 'dd/MM/yyyy HH:mm' }}.
           <b>Motivo:</b> {{ d.motivoReprovacao }}
+          <span class="acoes-aviso">
+            <app-button variant="secondary" size="sm" (click)="confirmandoReconsiderar.set(true)">Reconsiderar</app-button>
+            <span class="dica-aviso">Reprovou por engano? A inscrição volta para a lista de espera.</span>
+          </span>
         </span>
       </div>
     }
@@ -334,5 +348,40 @@
   <ng-template #footer>
     <app-button variant="secondary" (click)="confirmandoMesmaPessoa.set(false)">Cancelar</app-button>
     <app-button [loading]="vinculando()" (click)="vincularFicha()">Sim, usar esta ficha</app-button>
+  </ng-template>
+</app-modal>
+
+<app-modal [(open)]="confirmandoDesfazer" title="Desfazer aprovação" size="sm" (closed)="erroDesfazer.set(null)">
+  @if (previaDesfazer(); as previa) {
+    <p class="dica">
+      @if (previa.apagaFicha) {
+        A ficha de <b>{{ previa.nomeAtendido }}</b>, a matrícula de {{ detalhe()?.anoReferencia }} e os responsáveis
+        cadastrados junto (se não forem de outro atendido) saem do sistema.
+      } @else {
+        Sai só a matrícula de {{ detalhe()?.anoReferencia }} de <b>{{ previa.nomeAtendido }}</b>. A ficha continua como está,
+        inclusive o que foi atualizado na rematrícula.
+      }
+      Os documentos enviados pela família voltam para a inscrição, que fica na <b>lista de espera</b> para avaliar de novo.
+    </p>
+  }
+  @if (erroDesfazer()) {
+    <div class="notice notice-error" role="alert">{{ erroDesfazer() }}</div>
+  }
+  <ng-template #footer>
+    <app-button variant="secondary" (click)="confirmandoDesfazer.set(false)">Cancelar</app-button>
+    <app-button variant="danger" [loading]="desfazendo()" (click)="desfazerAprovacao()">Desfazer aprovação</app-button>
+  </ng-template>
+</app-modal>
+
+<app-modal [(open)]="confirmandoReconsiderar" title="Reconsiderar inscrição" size="sm" (closed)="erroReconsiderar.set(null)">
+  <p class="dica">
+    A inscrição volta para a <b>lista de espera</b>, na posição da data em que foi enviada, para avaliar de novo.
+  </p>
+  @if (erroReconsiderar()) {
+    <div class="notice notice-error" role="alert">{{ erroReconsiderar() }}</div>
+  }
+  <ng-template #footer>
+    <app-button variant="secondary" (click)="confirmandoReconsiderar.set(false)">Cancelar</app-button>
+    <app-button [loading]="desfazendo()" (click)="reconsiderar()">Voltar para a lista de espera</app-button>
   </ng-template>
 </app-modal>

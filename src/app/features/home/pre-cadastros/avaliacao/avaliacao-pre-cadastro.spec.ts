@@ -7,6 +7,8 @@ import { PreCadastroService } from '../../../../core/pre-cadastro.service';
 import { PreCadastroResponseDTO } from '../../../../shared/models/precadastro/PreCadastro';
 import { ComparacaoRematriculaDTO } from '../../../../shared/models/matricula/Matricula';
 import { AvaliacaoPreCadastro } from './avaliacao-pre-cadastro';
+import { AuthService } from '../../../../core/auth.service';
+import { Role } from '../../../../shared/enum/role.enum';
 
 // Dados inventados.
 const detalhe = {
@@ -84,10 +86,15 @@ describe('AvaliacaoPreCadastro', () => {
     moverParaAno: vi.fn(),
     corrigir: vi.fn(),
     vincularFicha: vi.fn(),
+    previaDesfazerAprovacao: vi.fn(),
+    desfazerAprovacao: vi.fn(),
+    reconsiderar: vi.fn(),
   };
+  const auth = { perfil: Role.ASSISTENTE as Role, currentProfile: () => auth.perfil };
 
   beforeEach(async () => {
     Object.values(service).forEach((fn) => fn.mockReset());
+    auth.perfil = Role.ASSISTENTE;
     service.buscar.mockResolvedValue(detalhe);
     service.rascunhoAssistido.mockResolvedValue({
       nomeCompleto: 'Crianca Teste',
@@ -103,6 +110,7 @@ describe('AvaliacaoPreCadastro', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PreCadastroService, useValue: service },
+        { provide: AuthService, useValue: auth },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }) } } },
       ],
     }).compileComponents();
@@ -168,6 +176,73 @@ describe('AvaliacaoPreCadastro', () => {
 
     expect(service.vincularFicha).toHaveBeenCalledWith(5, 42);
     expect(service.buscar).toHaveBeenCalledTimes(2);
+  });
+
+  describe('aprovado ou reprovado por engano', () => {
+    const aprovado = { ...detalhe, status: 'CONVERTIDO', assistidoId: 42, revisadoPorNome: 'Assistente' } as PreCadastroResponseDTO;
+
+    /** Reabre a tela já com a inscrição decidida (a prévia só é pedida ao carregar). */
+    async function abrirDecidida(d: PreCadastroResponseDTO): Promise<void> {
+      service.buscar.mockResolvedValue(d);
+      fixture = TestBed.createComponent(AvaliacaoPreCadastro);
+      fixture.detectChanges();
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('Coordenador desfaz a aprovação e a inscrição volta para a lista de espera', async () => {
+      auth.perfil = Role.COORD;
+      service.previaDesfazerAprovacao.mockResolvedValue({ permitido: true, apagaFicha: true, nomeAtendido: 'Crianca Teste', impedimento: null });
+      await abrirDecidida(aprovado);
+      service.desfazerAprovacao.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+      service.buscar.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+
+      botao('Desfazer aprovação').click();
+      fixture.detectChanges();
+      expect(texto()).toContain('A ficha de Crianca Teste, a matrícula de 2027');
+      const confirmar = [...(fixture.nativeElement as HTMLElement).ownerDocument.querySelectorAll('[role="dialog"] button')]
+        .find((b) => b.textContent?.includes('Desfazer aprovação')) as HTMLButtonElement;
+      confirmar.click();
+      await responderTurmas();
+      await fixture.whenStable();
+
+      expect(service.desfazerAprovacao).toHaveBeenCalledWith(5);
+      expect(service.buscar).toHaveBeenCalledTimes(3);
+    });
+
+    it('com histórico, mostra o porquê e não oferece desfazer', async () => {
+      auth.perfil = Role.COORD;
+      service.previaDesfazerAprovacao.mockResolvedValue({
+        permitido: false, apagaFicha: false, nomeAtendido: null,
+        impedimento: 'Crianca Teste já tem presença registrada. Para tirar o atendido sem perder o histórico, use o pedido de desligamento.',
+      });
+      await abrirDecidida(aprovado);
+
+      expect(botao('Desfazer aprovação')).toBeUndefined();
+      expect(texto()).toContain('Não dá para desfazer a aprovação');
+      expect(texto()).toContain('pedido de desligamento');
+    });
+
+    it('Assistente Social não vê "Desfazer aprovação" (nem pede a prévia)', async () => {
+      await abrirDecidida(aprovado);
+      expect(service.previaDesfazerAprovacao).not.toHaveBeenCalled();
+      expect(botao('Desfazer aprovação')).toBeUndefined();
+    });
+
+    it('reprovada por engano: "Reconsiderar" volta para a lista de espera', async () => {
+      await abrirDecidida({ ...detalhe, status: 'DESCARTADO', motivoReprovacao: 'Engano' } as PreCadastroResponseDTO);
+      service.reconsiderar.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+      service.buscar.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+
+      botao('Reconsiderar').click();
+      fixture.detectChanges();
+      botao('Voltar para a lista de espera').click();
+      await responderTurmas();
+      await fixture.whenStable();
+
+      expect(service.reconsiderar).toHaveBeenCalledWith(5);
+    });
   });
 
   it('ficha com outro CPF: não oferece "É a mesma pessoa" e orienta corrigir um dos CPFs', () => {

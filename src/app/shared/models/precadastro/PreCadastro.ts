@@ -162,3 +162,13 @@ export interface CorrecaoPreCadastroDTO {
   enderecoFamilia: EnderecoDTO | null;
   contatoEmergencia: { nome: string; telefone: string } | null;
 }
+
+/** Antes de desfazer uma aprovação (espelha DesfazerAprovacaoPreviaDTO). */
+export interface DesfazerAprovacaoPreviaDTO {
+  permitido: boolean;
+  /** Família nova: a ficha sai junto. Rematrícula: sai só a matrícula do ano. */
+  apagaFicha: boolean;
+  nomeAtendido: string | null;
+  /** Quando não dá: o porquê e o que fazer (em geral, o pedido de desligamento). */
+  impedimento: string | null;
+}

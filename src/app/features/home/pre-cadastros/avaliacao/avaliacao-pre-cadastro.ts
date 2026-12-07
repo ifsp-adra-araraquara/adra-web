@@ -7,9 +7,15 @@ import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 import { PreCadastroService } from '../../../../core/pre-cadastro.service';
+import { AuthService } from '../../../../core/auth.service';
+import { Role } from '../../../../shared/enum/role.enum';
 import { CategoriaArquivo } from '../../../../shared/enum/CategoriaArquivo';
 import { AssistidoRequestDTO } from '../../../../shared/models/assistido/AssistidoRequestDTO';
-import { PreCadastroResponseDTO, emAvaliacao } from '../../../../shared/models/precadastro/PreCadastro';
+import {
+  DesfazerAprovacaoPreviaDTO,
+  PreCadastroResponseDTO,
+  emAvaliacao,
+} from '../../../../shared/models/precadastro/PreCadastro';
 import { ChaveCampoFicha, ComparacaoRematriculaDTO } from '../../../../shared/models/matricula/Matricula';
 import { AssistidoResponseDTO } from '../../../../shared/models/assistido/AssistidoResponseDTO';
 import { TurmaResponseDTO } from '../../../../shared/models/turma/TurmaResponseDTO';
@@ -120,6 +126,7 @@ function dadosDaFicha(a: AssistidoRequestDTO): string {
 })
 export class AvaliacaoPreCadastro implements OnInit {
   private readonly service = inject(PreCadastroService);
+  private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
@@ -153,6 +160,14 @@ export class AvaliacaoPreCadastro implements OnInit {
     const original = this.fichaOriginal();
     return !!original && this.fichaEditavel() && dadosDaFicha(original) !== dadosDaFicha(this.assistido());
   });
+
+  /** Aprovada: se o Coordenador pode desfazer (aprovação por engano). Null para os demais perfis. */
+  protected readonly previaDesfazer = signal<DesfazerAprovacaoPreviaDTO | null>(null);
+  protected readonly confirmandoDesfazer = signal(false);
+  protected readonly confirmandoReconsiderar = signal(false);
+  protected readonly desfazendo = signal(false);
+  protected readonly erroDesfazer = signal<string | null>(null);
+  protected readonly erroReconsiderar = signal<string | null>(null);
 
   protected readonly confirmandoMesmaPessoa = signal(false);
   protected readonly vinculando = signal(false);
@@ -299,6 +314,38 @@ export class AvaliacaoPreCadastro implements OnInit {
     }
   }
 
+  /** Aprovação por engano (só o Coordenador): a inscrição volta para a lista de espera. */
+  protected async desfazerAprovacao(): Promise<void> {
+    if (this.desfazendo()) return;
+    this.desfazendo.set(true);
+    this.erroDesfazer.set(null);
+    try {
+      await this.service.desfazerAprovacao(this.preCadastroId);
+      this.confirmandoDesfazer.set(false);
+      await this.carregar();
+    } catch (e) {
+      this.erroDesfazer.set(mensagemErro(e as HttpErrorResponse, 'Não foi possível desfazer a aprovação. Tente de novo.'));
+    } finally {
+      this.desfazendo.set(false);
+    }
+  }
+
+  /** Reprovação por engano: a inscrição volta para a lista de espera. */
+  protected async reconsiderar(): Promise<void> {
+    if (this.desfazendo()) return;
+    this.desfazendo.set(true);
+    this.erroReconsiderar.set(null);
+    try {
+      await this.service.reconsiderar(this.preCadastroId);
+      this.confirmandoReconsiderar.set(false);
+      await this.carregar();
+    } catch (e) {
+      this.erroReconsiderar.set(mensagemErro(e as HttpErrorResponse, 'Não foi possível reconsiderar. Tente de novo.'));
+    } finally {
+      this.desfazendo.set(false);
+    }
+  }
+
   protected async aprovar(): Promise<void> {
     if (this.salvando()) return;
     const erro = this.validar();
@@ -317,6 +364,7 @@ export class AvaliacaoPreCadastro implements OnInit {
     };
     try {
       this.detalhe.set(await this.service.aprovar(this.preCadastroId, payload));
+      await this.atualizarPreviaDesfazer();
     } catch (e) {
       const resposta = e as HttpErrorResponse;
       this.erroAcao.set(mensagemErro(resposta, 'Não foi possível aprovar. Confira os dados e tente de novo.'));
@@ -348,6 +396,7 @@ export class AvaliacaoPreCadastro implements OnInit {
       this.detalhe.set(
         await this.service.rematricular(this.preCadastroId, turmaId, ficha ? paraPayloadAssistido(ficha) : null),
       );
+      await this.atualizarPreviaDesfazer();
     } catch (e) {
       this.erroAcao.set(mensagemErro(e as HttpErrorResponse, 'Não foi possível rematricular. Tente de novo.'));
     } finally {
@@ -442,6 +491,14 @@ export class AvaliacaoPreCadastro implements OnInit {
     return validarDadosComplementares(a);
   }
 
+  /** Aprovada: o Coordenador vê se pode desfazer (e o porquê, se não puder). */
+  private async atualizarPreviaDesfazer(): Promise<void> {
+    this.previaDesfazer.set(null);
+    if (this.detalhe()?.status === 'CONVERTIDO' && this.auth.currentProfile() === Role.COORD) {
+      this.previaDesfazer.set(await this.service.previaDesfazerAprovacao(this.preCadastroId).catch(() => null));
+    }
+  }
+
   private async carregarRematricula(): Promise<void> {
     const [comparacao, turmas] = await Promise.all([
       this.service.comparacao(this.preCadastroId),
@@ -480,6 +537,7 @@ export class AvaliacaoPreCadastro implements OnInit {
       this.detalhe.set(detalhe);
       this.existenteId.set(detalhe.assistidoExistenteId);
       this.observacao.set(detalhe.observacao ?? '');
+      await this.atualizarPreviaDesfazer();
       if (emAvaliacao(detalhe.status) && detalhe.assistidoExistenteId) {
         await this.carregarRematricula();
       } else if (emAvaliacao(detalhe.status) && detalhe.cpf) {
