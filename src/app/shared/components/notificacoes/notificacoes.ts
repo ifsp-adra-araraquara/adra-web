@@ -14,6 +14,8 @@ import { Icon } from '../icon/icon';
 /**
  * Sino do cabeçalho. Em cima, as notificações novas (FT-14, guardadas: somem quando lidas);
  * embaixo, os avisos do perfil (FT-18, calculados: somem quando resolvidos).
+ * O contador soma só o que é novo: não lidas e avisos ainda não vistos. Abrir o sino zera os dois;
+ * as pendências continuam na lista até serem resolvidas.
  */
 @Component({
   selector: 'app-notificacoes',
@@ -40,10 +42,10 @@ export class Notificacoes {
   readonly pendencias = computed(() => this.avisoService.avisos().length);
   readonly novas = this.notificacaoService.novas;
   readonly naoLidas = this.notificacaoService.naoLidas;
-  readonly total = computed(() => this.pendencias() + this.naoLidas());
+  readonly total = computed(() => this.avisoService.naoVistos().length + this.naoLidas());
   readonly rotulo = computed(() => {
     const partes = [`${this.pendencias()} para resolver`];
-    if (this.naoLidas() > 0) partes.push(`${this.naoLidas()} ${this.naoLidas() === 1 ? 'nova' : 'novas'}`);
+    if (this.total() > 0) partes.push(`${this.total()} ${this.total() === 1 ? 'nova' : 'novas'}`);
     return `Notificações: ${partes.join(', ')}`;
   });
   acao(aviso: AvisoDTO): string {
@@ -62,12 +64,25 @@ export class Notificacoes {
     this.notificacaoService.contar();
   }
 
-  alternar(): void {
-    if (!this.aberto()) {
-      this.avisoService.carregar();
-      this.notificacaoService.carregarNovas();
+  async alternar(): Promise<void> {
+    if (this.aberto()) {
+      this.fechar();
+      return;
     }
-    this.aberto.update((v) => !v);
+    this.aberto.set(true);
+    await Promise.all([this.avisoService.carregar(), this.notificacaoService.carregarNovas()]);
+    if (this.aberto()) await this.zerarContador();
+  }
+
+  /** Abriu o sino, viu: o contador some. As novas continuam visíveis até fechar. */
+  private async zerarContador(): Promise<void> {
+    this.avisoService.marcarTodosComoVistos();
+    if (this.naoLidas() === 0) return;
+    try {
+      await this.notificacaoService.marcarTodasComoLidas({ manterNoSino: true });
+    } catch {
+      // Sem rede: o contador das novas volta a ser contado na próxima navegação.
+    }
   }
 
   fechar(): void {
@@ -79,6 +94,7 @@ export class Notificacoes {
   }
 
   abrir(aviso: AvisoDTO): void {
+    this.avisoService.marcarComoVisto(aviso);
     this.fechar();
     const rota = rotaDoAviso(aviso, this.soChamada());
     this.router.navigate(rota.comandos, { queryParams: rota.queryParams });

@@ -56,9 +56,10 @@ export class NotificacaoService {
     this.naoLidas.update((total) => Math.max(0, total - 1));
   }
 
-  async marcarTodasComoLidas(): Promise<void> {
+  /** {@code manterNoSino}: o sino aberto continua mostrando as novas até fechar. */
+  async marcarTodasComoLidas({ manterNoSino = false } = {}): Promise<void> {
     await firstValueFrom(this.http.patch<void>(`${this.api}/lidas`, null));
-    this.novas.set([]);
+    if (!manterNoSino) this.novas.set([]);
     this.naoLidas.set(0);
   }
 
