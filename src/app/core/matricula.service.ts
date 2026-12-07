@@ -24,6 +24,11 @@ export class MatriculaService {
     return firstValueFrom(this.http.put<PeriodoMatriculaDTO>(`${this.api}/periodos/${ano}`, dto));
   }
 
+  /** "Encerrar agora": o link para de receber inscrições hoje mesmo. */
+  encerrarPeriodo(ano: number): Promise<PeriodoMatriculaDTO> {
+    return firstValueFrom(this.http.post<PeriodoMatriculaDTO>(`${this.api}/periodos/${ano}/encerrar`, null));
+  }
+
   /** Ano esperando encerramento, com a prévia; null quando não há (204). */
   async encerramentoPendente(): Promise<EncerramentoPreviaDTO | null> {
     return (await firstValueFrom(this.http.get<EncerramentoPreviaDTO | null>(`${this.api}/encerramento-pendente`))) ?? null;

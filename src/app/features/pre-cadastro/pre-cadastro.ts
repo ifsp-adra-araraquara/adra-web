@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { DatePipe, DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -9,6 +9,7 @@ import { BrandLogo } from '../../shared/components/brand-logo/brand-logo';
 import { Button } from '../../shared/components/button/button';
 import { Icon } from '../../shared/components/icon/icon';
 import { mensagemErro } from '../../shared/utils/erro-http.util';
+import { INSTITUICAO } from '../../shared/utils/instituicao';
 import { CabecalhoEtapas } from './cabecalho-etapas';
 import { CaptchaTurnstile } from './captcha-turnstile';
 import { EtapaCrianca } from './etapas/etapa-crianca';
@@ -30,6 +31,7 @@ const MENSAGEM_AGUARDE_CAPTCHA = 'Aguarde a verificação de segurança e tente 
 @Component({
   selector: 'app-pre-cadastro',
   imports: [
+    DatePipe,
     ReactiveFormsModule,
     BrandLogo,
     Button,
@@ -55,6 +57,11 @@ export class PreCadastro {
 
   /** Ano da inscrição: o do período de matrícula aberto (a API diz); até responder, o ano corrente. */
   protected readonly ano = signal(new Date().getFullYear());
+  /** Fora do período de matrícula o link mostra "Inscrições encerradas" no lugar do formulário. */
+  protected readonly situacao = signal<'carregando' | 'aberta' | 'encerrada'>('carregando');
+  /** Com o link encerrado: quando o próximo período (já agendado) começa. */
+  protected readonly abreEm = signal<string | null>(null);
+  protected readonly contato = INSTITUICAO.contato;
   protected readonly etapas = ETAPAS;
   protected readonly form = criarFormularioPreCadastro(inject(FormBuilder));
 
@@ -86,8 +93,13 @@ export class PreCadastro {
 
   constructor() {
     this.service.inscricao().then(
-      (inscricao) => this.ano.set(inscricao.ano),
-      () => undefined, // sem resposta, fica o ano corrente (a API decide o ano no envio de qualquer forma)
+      (inscricao) => {
+        this.ano.set(inscricao.ano);
+        this.abreEm.set(inscricao.abreEm);
+        this.situacao.set(inscricao.periodoAberto ? 'aberta' : 'encerrada');
+      },
+      // Sem resposta, mostra o formulário: a API recusa o envio se o link estiver encerrado.
+      () => this.situacao.set('aberta'),
     );
     aplicarCondicionais(this.form);
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => aplicarCondicionais(this.form));

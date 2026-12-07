@@ -3,7 +3,7 @@
     <div class="pc-topo__conteudo">
       <app-brand-logo variant="white" [size]="40" [markOnly]="true" />
       <div>
-        <p class="pc-topo__titulo">Inscrição {{ ano() }}</p>
+        <p class="pc-topo__titulo">{{ situacao() === 'aberta' ? 'Inscrição ' + ano() : 'Inscrições' }}</p>
         <p class="pc-topo__sub">ADRA Araraquara</p>
       </div>
     </div>
@@ -11,7 +11,20 @@
 
   <main class="pc-corpo">
     <div class="pc-cartao">
-      @if (enviado()) {
+      @if (situacao() === 'carregando') {
+        <p class="pc-carregando" role="status">Carregando…</p>
+      } @else if (situacao() === 'encerrada') {
+        <div class="pc-sucesso" role="status">
+          <span class="pc-sucesso__icone pc-encerrado__icone" aria-hidden="true"><app-icon name="calendar" [size]="30" /></span>
+          <h1>Inscrições encerradas</h1>
+          @if (abreEm(); as data) {
+            <p>As próximas inscrições abrem em <b>{{ data | date: 'dd/MM/yyyy' }}</b>. Volte a este link a partir dessa data.</p>
+          } @else {
+            <p>No momento a ADRA Araraquara não está recebendo inscrições.</p>
+          }
+          <p class="pc-contato">Dúvidas? Fale com a ADRA:<br />{{ contato }}</p>
+        </div>
+      } @else if (enviado()) {
         <div class="pc-sucesso" role="status">
           <span class="pc-sucesso__icone" aria-hidden="true"><app-icon name="check" [size]="32" /></span>
           <h1>Inscrição recebida!</h1>

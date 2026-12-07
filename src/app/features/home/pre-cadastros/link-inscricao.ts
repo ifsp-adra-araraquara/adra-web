@@ -19,6 +19,12 @@ import { Modal } from '../../../shared/components/modal/modal';
     </app-button>
 
     <app-modal [(open)]="aberto" title="Link de inscrição" size="sm" (closed)="copiado.set(false)">
+      @if (!aberta()) {
+        <div class="notice notice-amber" role="status">
+          <app-icon name="lock" [size]="16" />
+          <span>As inscrições estão encerradas: quem abrir o link agora vê o aviso de encerrado. Para receber inscrições, abra ou reabra o período de matrícula.</span>
+        </div>
+      }
       <p class="texto">Mande este link para a família preencher a inscrição pelo celular. Não precisa de login.</p>
       <label class="rotulo" for="link-inscricao">Link</label>
       <input id="link-inscricao" class="link" type="text" readonly [value]="link()" (focus)="$any($event.target).select()" />
@@ -49,6 +55,8 @@ export class LinkInscricao {
 
   /** Ano das inscrições feitas hoje (o do período de matrícula aberto). */
   readonly ano = input.required<number>();
+  /** false = fora do período de matrícula: o link mostra "Inscrições encerradas". */
+  readonly aberta = input(true);
 
   protected readonly aberto = signal(false);
   protected readonly copiado = signal(false);

@@ -20,7 +20,7 @@ import { Table, TableColumn } from '../../../shared/components/table/table';
 import { LinkInscricao } from './link-inscricao';
 import { PeriodoMatricula } from './periodo-matricula';
 import { EncerramentoAno } from './encerramento-ano';
-import { anosDaLista } from './periodo-matricula.util';
+import { anoPadraoDaLista, anosDaLista } from './periodo-matricula.util';
 import { formatarMoeda, formatarTelefone } from '../../../shared/utils/mascara.util';
 import { mensagemErro } from '../../../shared/utils/erro-http.util';
 
@@ -123,7 +123,7 @@ export function haQuantoTempo(criadoEm: string, agora: Date): string {
           <p class="page-intro">Inscrições enviadas pelas famílias pelo link público.</p>
         </div>
         <div class="page-header-acoes">
-          <app-link-inscricao [ano]="anoDaInscricao()" />
+          <app-link-inscricao [ano]="anoDaInscricao()" [aberta]="inscricaoAberta()" />
         </div>
       </header>
 
@@ -322,6 +322,8 @@ export class PreCadastros implements OnInit {
   /** null = todos os anos. Padrão: o ano das inscrições de hoje (o do período aberto). */
   protected readonly ano = signal<number | null>(this.anoCorrente);
   protected readonly anoDaInscricao = signal(this.anoCorrente);
+  protected readonly inscricaoAberta = signal(true);
+  private readonly anoPadrao = computed(() => anoPadraoDaLista(this.periodos(), this.anoDaInscricao(), this.inscricaoAberta()));
   protected readonly periodos = signal<PeriodoMatriculaDTO[]>([]);
   protected readonly encerramentoPendente = signal<EncerramentoPreviaDTO | null>(null);
   protected readonly avisoEncerramento = signal<string | null>(null);
@@ -401,10 +403,10 @@ export class PreCadastros implements OnInit {
     this.carregar();
   }
 
-  /** Abriu ou ajustou o período: a lista passa a mostrar as inscrições do ano dele. */
+  /** Abriu, ajustou ou encerrou o período: a lista mostra as inscrições do ano dele. */
   protected async aoSalvarPeriodo(): Promise<void> {
     await this.carregarPeriodos();
-    this.ano.set(this.anoDaInscricao());
+    this.ano.set(this.anoPadrao());
     this.atualizarUrl();
     this.carregar();
   }
@@ -412,12 +414,12 @@ export class PreCadastros implements OnInit {
   protected async aoEncerrarAno(ano: number): Promise<void> {
     this.avisoEncerramento.set(`${ano} encerrado. Quem não renovou foi desligado em 31/12/${ano}.`);
     await this.carregarPeriodos();
-    this.ano.set(this.anoDaInscricao());
+    this.ano.set(this.anoPadrao());
     this.atualizarUrl();
     this.carregar();
   }
 
-  /** Sem ano na URL, a lista abre no ano das inscrições de hoje (separa a matrícula do ano seguinte). */
+  /** Sem ano na URL, a lista abre no ano das inscrições (com o link encerrado, no do último período). */
   private async iniciar(): Promise<void> {
     const anoNaUrl = this.route.snapshot.queryParamMap.get('ano');
     await this.carregarPeriodos();
@@ -426,7 +428,7 @@ export class PreCadastros implements OnInit {
     } else if (anoNaUrl && Number.isInteger(Number(anoNaUrl))) {
       this.ano.set(Number(anoNaUrl));
     } else {
-      this.ano.set(this.anoDaInscricao());
+      this.ano.set(this.anoPadrao());
     }
     this.carregar();
   }
@@ -440,6 +442,7 @@ export class PreCadastros implements OnInit {
       ]);
       this.periodos.set(periodos);
       this.anoDaInscricao.set(inscricao.ano);
+      this.inscricaoAberta.set(inscricao.periodoAberto);
       this.encerramentoPendente.set(pendente);
     } catch {
       // Sem os períodos a lista ainda funciona, no ano corrente.

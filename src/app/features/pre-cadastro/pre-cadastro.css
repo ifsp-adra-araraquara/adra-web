@@ -39,6 +39,9 @@
 .pc-sucesso h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; }
 .pc-sucesso p { margin: 0 0 16px; font-size: 15px; line-height: 1.55; color: var(--gray-600); }
 .pc-protocolo { font-size: 17px !important; color: var(--gray-800) !important; }
+.pc-encerrado__icone { background: var(--gray-100); color: var(--gray-700); }
+.pc-contato { font-size: 14px !important; overflow-wrap: anywhere; }
+.pc-carregando { margin: 0; padding: 40px 0; text-align: center; color: var(--gray-600); }
 
 @media (min-width: 720px) {
   .pc-corpo { padding: 32px 16px 48px; }

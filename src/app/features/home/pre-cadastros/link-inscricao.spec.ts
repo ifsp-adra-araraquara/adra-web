@@ -18,4 +18,16 @@ describe('LinkInscricao', () => {
     expect(decodeURIComponent(whatsapp.href)).toContain(`${location.origin}/pre-cadastro`);
     expect(decodeURIComponent(whatsapp.href)).toContain('inscrição 2027');
   });
+
+  it('avisa no modal quando as inscrições estão encerradas', async () => {
+    const fixture = TestBed.createComponent(LinkInscricao);
+    fixture.componentRef.setInput('ano', 2026);
+    fixture.componentRef.setInput('aberta', false);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.querySelector('.notice-amber')?.textContent).toContain('As inscrições estão encerradas');
+  });
 });
