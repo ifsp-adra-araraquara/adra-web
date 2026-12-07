@@ -21,12 +21,15 @@ import { OnboardingService } from '../onboarding.service';
 import { TooltipDirective } from '../../shared/components/tooltip/tooltip';
 import { Icon } from '../../shared/components/icon/icon';
 import { Notificacoes } from '../../shared/components/notificacoes/notificacoes';
+import { AnoTrabalhoService } from '../ano-trabalho.service';
+import { AnoTrabalhoSeletor } from './ano-trabalho-seletor';
+import { AnoLetivoModal } from './ano-letivo-modal';
 
 const CHAVE_SIDEBAR_COLAPSADA = 'adra.sidebar.collapsed';
 
 @Component({
   selector: 'app-layout',
-  imports: [Icon, Notificacoes, RouterOutlet, Sidebar, TooltipDirective],
+  imports: [AnoLetivoModal, AnoTrabalhoSeletor, Icon, Notificacoes, RouterOutlet, Sidebar, TooltipDirective],
   templateUrl: './layout.html',
   styleUrl: './layout.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,9 +52,20 @@ export class Layout {
   /** Botão "Ver tutorial" só aparece pra quem o tour (Fase 5) realmente cobre — ver OnboardingService. */
   readonly mostrarAjudaTour = computed(() => this.onboarding.podeVerTour());
 
+  protected readonly anoLetivoAberto = signal(false);
+  protected readonly anoLetivo = signal(new Date().getFullYear());
+
+  /** Abre o "Ano letivo" já no ano que está sendo visto (ex.: 2027 durante a rematrícula). */
+  protected abrirAnoLetivo(ano: number): void {
+    this.anoLetivo.set(ano);
+    this.anoLetivoAberto.set(true);
+  }
+
   constructor() {
     const auth = inject(AuthService);
     inject(InatividadeService).acompanhar(() => auth.logout(), inject(DestroyRef));
+    // Anos do seletor do topo e o ano letivo de cada um (todos os perfis usam o período).
+    inject(AnoTrabalhoService).carregar();
 
     effect(() => {
       localStorage.setItem(CHAVE_SIDEBAR_COLAPSADA, String(this.sidebarCollapsed()));

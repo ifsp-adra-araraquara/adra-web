@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { AuthService } from '../../../core/auth.service';
 import { Role } from '../../../shared/enum/role.enum';
 import { StatusGeral } from '../../../shared/enum/StatusGeral';
@@ -102,6 +103,7 @@ export class Assistidos implements OnInit {
   private readonly chamadaService = inject(ChamadaService);
   private readonly arquivoService = inject(ArquivoService);
   private readonly assistidoService = inject(AssistidoService);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
 
   StatusGeral = StatusGeral;
   readonly CategoriaArquivo = CategoriaArquivo;
@@ -235,6 +237,12 @@ export class Assistidos implements OnInit {
   /** Novo arquivo do RG/CPF na edição (vazio = mantém o atual). */
   documentosIdentidadeEdicao = signal<File[]>([]);
 
+  /** Trocou o ano no topo: a lista e os totais passam a ser os daquele ano. */
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    if (this.abaAtiva() === 'proximo') this.abaAtiva.set('todos');
+    this.recarregarRecorte();
+  });
+
   ngOnInit(): void {
     this.carregarTurmas();
     this.carregarOficinas();
@@ -278,7 +286,7 @@ export class Assistidos implements OnInit {
 
   /** Parâmetros de recorte comuns à listagem e à contagem das abas. */
   private paramsRecorte(): HttpParams {
-    let params = new HttpParams();
+    let params = this.anoTrabalho.paramAno();
     const busca = this.termoBusca().trim();
     if (busca) params = params.set('busca', busca);
     const turmaId = this.filtroTurma();

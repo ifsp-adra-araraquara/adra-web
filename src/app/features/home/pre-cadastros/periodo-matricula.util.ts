@@ -11,8 +11,14 @@ export function hojeIso(hoje = new Date()): string {
  * Anos para o filtro da lista: o corrente, os que têm período e o da inscrição de hoje,
  * do mais recente para o mais antigo.
  */
-export function anosDaLista(periodos: PeriodoMatriculaDTO[], anoDaInscricao: number, anoCorrente: number): number[] {
+export function anosDaLista(
+  periodos: PeriodoMatriculaDTO[],
+  anoDaInscricao: number,
+  anoCorrente: number,
+  anoDeTrabalho?: number,
+): number[] {
   const anos = new Set<number>([anoCorrente, anoDaInscricao, ...periodos.map((p) => p.ano)]);
+  if (anoDeTrabalho != null) anos.add(anoDeTrabalho);
   return [...anos].sort((a, b) => b - a);
 }
 

@@ -26,6 +26,7 @@ import { Table, TableColumn } from '../../../shared/components/table/table';
 import { Input } from '../../../shared/components/input/input';
 import { Button } from '../../../shared/components/button/button';
 import { TooltipDirective } from '../../../shared/components/tooltip/tooltip';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { AuthService } from '../../../core/auth.service';
 import { FaixaEtariaService } from '../../../core/faixa-etaria.service';
 import { FaixaEtariaDTO } from '../../../shared/models/faixa-etaria/FaixaEtaria';
@@ -61,6 +62,9 @@ export class Turmas implements OnInit {
   private authService = inject(AuthService);
   private faixaEtariaService = inject(FaixaEtariaService);
   private readonly router = inject(Router);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  /** Trocou o ano no topo: a ocupação passa a ser a daquele ano. */
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => this.carregarTurmas());
 
   private readonly apiTurmas = `${environment.apiUrl}/api/turmas`;
   private readonly apiOficinas = `${environment.apiUrl}/api/oficinas`;
@@ -241,7 +245,7 @@ export class Turmas implements OnInit {
     this.carregando.set(true);
     this.erroListar.set(null);
 
-    let params = new HttpParams();
+    let params = this.anoTrabalho.paramAno();
 
     if (this.filtroNome.trim()) {
       params = params.set('nome', this.filtroNome.trim());

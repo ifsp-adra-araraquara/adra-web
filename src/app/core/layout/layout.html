@@ -21,6 +21,7 @@
     <p class="topbar-titulo">Sistema de Gestão</p>
 
     <div class="topbar-acoes">
+      <app-ano-trabalho-seletor (definirAnoLetivo)="abrirAnoLetivo($event)" />
       <app-notificacoes />
 
       @if (mostrarAjudaTour()) {
@@ -42,3 +43,7 @@
   </main>
   <p class="sr-only no-print" aria-live="polite">{{ anuncioTela() }}</p>
 </div>
+
+@if (anoLetivoAberto()) {
+  <app-ano-letivo-modal [(open)]="anoLetivoAberto" [(ano)]="anoLetivo" />
+}

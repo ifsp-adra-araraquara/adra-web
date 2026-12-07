@@ -42,3 +42,19 @@ export function semanasAoRedor(hoje: string, antes: number, depois: number): str
   }
   return semanas;
 }
+
+/**
+ * Semana que a tela Semanários abre num ano de trabalho: a de hoje no ano em curso; num ano
+ * futuro, a primeira semana do ano letivo; num ano passado, a última. A semana pertence ao ano
+ * da segunda-feira, por isso no início pega a primeira segunda que não é antes do início.
+ */
+export function semanaPadraoDoAno(ano: number, hoje: string, inicio?: string | null, fim?: string | null): string {
+  const anoHoje = Number(hoje.slice(0, 4));
+  if (ano === anoHoje) return segundaDaSemana(hoje);
+  if (ano > anoHoje) {
+    const primeiroDia = inicio ?? `${ano}-01-01`;
+    const segunda = segundaDaSemana(primeiroDia);
+    return segunda < primeiroDia ? somarDias(segunda, 7) : segunda;
+  }
+  return segundaDaSemana(fim ?? `${ano}-12-31`);
+}

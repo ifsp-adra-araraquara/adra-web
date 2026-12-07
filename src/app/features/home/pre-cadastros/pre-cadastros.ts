@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { AuthService } from '../../../core/auth.service';
 import { MatriculaService } from '../../../core/matricula.service';
 import { PreCadastroService } from '../../../core/pre-cadastro.service';
@@ -309,6 +310,13 @@ export class PreCadastros implements OnInit {
   private readonly location = inject(Location);
   private readonly matriculaService = inject(MatriculaService);
   private readonly auth = inject(AuthService);
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
+  /** Trocou o ano no topo: a lista passa a mostrar as inscrições daquele ano. */
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    this.ano.set(this.anoTrabalho.ano());
+    this.atualizarUrl();
+    this.carregar();
+  });
 
   protected readonly abas = ABAS;
   protected readonly formatarTelefone = formatarTelefone;
@@ -331,7 +339,7 @@ export class PreCadastros implements OnInit {
   protected readonly encerramentoPendente = signal<EncerramentoPreviaDTO | null>(null);
   protected readonly avisoEncerramento = signal<string | null>(null);
   protected readonly opcoesAno = computed<SelectOption<number | null>[]>(() => [
-    ...anosDaLista(this.periodos(), this.anoDaInscricao(), this.anoCorrente).map((ano) => ({
+    ...anosDaLista(this.periodos(), this.anoDaInscricao(), this.anoCorrente, this.anoTrabalho.ano()).map((ano) => ({
       value: ano,
       label: `Inscrições ${ano}`,
     })),
@@ -434,7 +442,8 @@ export class PreCadastros implements OnInit {
     } else if (anoNaUrl && Number.isInteger(Number(anoNaUrl))) {
       this.ano.set(Number(anoNaUrl));
     } else {
-      this.ano.set(this.anoPadrao());
+      // Outro ano escolhido no topo: abre nele; senão, no ano das inscrições.
+      this.ano.set(this.anoTrabalho.foraDoPadrao() ? this.anoTrabalho.ano() : this.anoPadrao());
     }
     this.carregar();
   }
