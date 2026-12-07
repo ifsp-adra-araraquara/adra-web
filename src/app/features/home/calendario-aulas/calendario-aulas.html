@@ -15,6 +15,22 @@
     </div>
   </div>
 
+  <div class="faixa-ano-letivo" role="status">
+    <span>
+      @if (anoLetivoNaTela()?.configurado) {
+        <b>Ano letivo {{ anoNaTela() }}:</b> {{ dataBr(anoLetivoNaTela()!.inicio) }} a {{ dataBr(anoLetivoNaTela()!.fim) }}.
+        Fora desse período não há chamada nem falta.
+      } @else {
+        <b>Ano letivo {{ anoNaTela() }}:</b> ainda não definido, o ano inteiro tem chamada.
+      }
+    </span>
+    @if (podeDefinirAnoLetivo()) {
+      <button type="button" class="btn btn-sm btn-ghost" (click)="abrirAnoLetivo()">
+        {{ anoLetivoNaTela()?.configurado ? 'Ajustar ano letivo' : 'Definir ano letivo de ' + anoNaTela() }}
+      </button>
+    }
+  </div>
+
   <div class="cal-legend" aria-label="Legenda do calendário">
     <span class="legend-chip legend-chip--nota">
       <span class="legend-dot"></span>
@@ -22,6 +38,10 @@
     </span>
     <span class="legend-separador" aria-hidden="true"></span>
     <span class="legend-titulo">Sem chamada</span>
+    <span class="legend-chip legend-chip--fora">
+      <span class="legend-dot"></span>
+      Fora do ano letivo
+    </span>
     @for (item of legendaExcecoes; track item.tipo) {
       <span
         class="legend-chip legend-chip--hachura"
@@ -236,5 +256,9 @@
         </ul>
       }
     </app-modal>
+  }
+
+  @if (podeDefinirAnoLetivo()) {
+    <app-ano-letivo-modal [(open)]="mostrarAnoLetivo" [(ano)]="anoDoModal" />
   }
 </div>

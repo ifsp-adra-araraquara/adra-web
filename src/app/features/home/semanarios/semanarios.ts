@@ -16,7 +16,8 @@ import { Input } from '../../../shared/components/input/input';
 import { Button } from '../../../shared/components/button/button';
 import { Icon } from '../../../shared/components/icon/icon';
 import { mensagemErro } from '../../../shared/utils/erro-http.util';
-import { segundaDaSemana } from '../../../shared/utils/semana.util';
+import { semanaPadraoDoAno } from '../../../shared/utils/semana.util';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { hojeISO } from '../../../shared/utils/aula.util';
 
 const TAMANHO_PAGINA = 20;
@@ -76,8 +77,14 @@ export class Semanarios implements OnInit {
 
   // ---- Período ----
   readonly modo = signal<ModoPeriodo>('semana');
-  /** Segunda-feira da semana exibida no modo "Por semana". */
-  readonly semana = signal(segundaDaSemana(hojeISO()));
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  /** Segunda-feira da semana exibida no modo "Por semana": a de hoje, ou a do ano escolhido no topo. */
+  readonly semana = signal(this.semanaDoAno());
+  /** Trocou o ano no topo: abre a semana daquele ano e lista só as semanas dele. */
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    this.semana.set(this.semanaDoAno());
+    this.carregar(0);
+  });
 
   // ---- Filtros ----
   readonly busca = signal('');
@@ -199,6 +206,7 @@ export class Semanarios implements OnInit {
       turmaId: this.grupoId(),
       oficinaId: this.oficinaId(),
       busca: this.busca(),
+      ano: this.anoTrabalho.podeTrocar() ? this.anoTrabalho.ano() : null,
       pagina,
       tamanho: TAMANHO_PAGINA,
     };
@@ -225,6 +233,12 @@ export class Semanarios implements OnInit {
     } finally {
       if (requisicao === this.requisicao) this.carregando.set(false);
     }
+  }
+
+  private semanaDoAno(): string {
+    const ano = this.anoTrabalho.ano();
+    const periodo = this.anoTrabalho.periodoDe(ano);
+    return semanaPadraoDoAno(ano, hojeISO(), periodo?.inicio, periodo?.fim);
   }
 
   /** Grupos e oficinas para os filtros (inclui inativos: semanários antigos podem ser deles). */

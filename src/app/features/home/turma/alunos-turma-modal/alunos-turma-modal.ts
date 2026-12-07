@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { AnoTrabalhoService } from '../../../../core/ano-trabalho.service';
 import { environment } from '../../../../../environments/environment';
 import { TurmaResponseDTO } from '../../../../shared/models/turma/TurmaResponseDTO';
 import { AssistidoResponseDTO } from '../../../../shared/models/assistido/AssistidoResponseDTO';
@@ -29,6 +30,7 @@ import { normalizar } from '../../../../shared/utils/nome.util';
 })
 export class AlunosTurmaModal {
   private readonly http = inject(HttpClient);
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
   private readonly router = inject(Router);
 
   turma = input<TurmaResponseDTO | null>(null);
@@ -53,7 +55,8 @@ export class AlunosTurmaModal {
 
       this.carregando.set(true);
       this.erro.set(false);
-      const params = new HttpParams()
+      const outroAno = this.anoTrabalho.foraDoPadrao();
+      const params = this.anoTrabalho.paramAno()
         .set('turmaId', turma.turmaId)
         .set('status', StatusGeral.ATIVO)
         .set('pagina', 0)
@@ -62,8 +65,10 @@ export class AlunosTurmaModal {
         .get<PaginaResponse<AssistidoResponseDTO>>(`${environment.apiUrl}/api/assistidos`, { params })
         .subscribe({
           next: (pagina) => {
-            // A listagem por turma traz também quem já saiu — aqui só quem está hoje.
-            this.alunos.set(pagina.conteudo.filter((a) => !a.dataSaidaTurma && a.turmaId === turma.turmaId));
+            // A listagem por turma traz também quem já saiu — aqui só quem está hoje. Em outro ano
+            // (seletor do topo) a API já devolve só os do grupo naquele ano.
+            this.alunos.set(outroAno ? pagina.conteudo
+              : pagina.conteudo.filter((a) => !a.dataSaidaTurma && a.turmaId === turma.turmaId));
             this.carregando.set(false);
           },
           error: () => {

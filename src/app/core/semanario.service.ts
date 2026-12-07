@@ -13,6 +13,8 @@ export interface FiltrosSemanario {
   turmaId: number | null;
   oficinaId: number | null;
   busca: string;
+  /** Ano de trabalho (seletor do topo); null/ausente = todas as semanas. */
+  ano?: number | null;
   pagina: number;
   tamanho: number;
 }
@@ -38,15 +40,16 @@ export class SemanarioService {
     if (filtros.turmaId !== null) params = params.set('turmaId', filtros.turmaId);
     if (filtros.oficinaId !== null) params = params.set('oficinaId', filtros.oficinaId);
     if (filtros.busca.trim()) params = params.set('busca', filtros.busca.trim());
+    if (filtros.ano != null) params = params.set('ano', filtros.ano);
     return firstValueFrom(this.http.get<PaginaResponse<SemanarioResponseDTO>>(this.api, { params }));
   }
 
-  /** Modo "Por semana": cada grupo com o semanário de cada oficina (ou pendente). Só a coordenação. */
   /** Um semanário (tela de impressão). */
   buscar(semanarioId: number): Promise<SemanarioResponseDTO> {
     return firstValueFrom(this.http.get<SemanarioResponseDTO>(`${this.api}/${semanarioId}`));
   }
 
+  /** Modo "Por semana": cada grupo com o semanário de cada oficina (ou pendente). Só a coordenação. */
   daSemana(segunda: string): Promise<SemanaDoGrupoDTO[]> {
     return firstValueFrom(this.http.get<SemanaDoGrupoDTO[]>(`${this.api}/semana`, { params: { semana: segunda } }));
   }

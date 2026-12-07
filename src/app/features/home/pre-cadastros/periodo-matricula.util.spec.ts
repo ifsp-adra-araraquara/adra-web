@@ -13,6 +13,8 @@ describe('período de matrícula', () => {
   it('anos da lista: corrente, períodos e o da inscrição, sem repetir, do mais recente para o mais antigo', () => {
     expect(anosDaLista([periodo(2027)], 2027, 2026)).toEqual([2027, 2026]);
     expect(anosDaLista([], 2026, 2026)).toEqual([2026]);
+    // O ano escolhido no topo também entra na lista.
+    expect(anosDaLista([], 2026, 2026, 2027)).toEqual([2027, 2026]);
     expect(anosDaLista([periodo(2027), periodo(2026)], 2027, 2026)).toEqual([2027, 2026]);
   });
 

@@ -7,6 +7,8 @@
   display: flex; align-items: center; gap: 8px; padding: 0 16px;
 }
 .topbar .topbar-titulo { font-size: 17px; font-weight: 600; margin: 0; }
+/* No celular o topo é do ano de trabalho, do ano letivo e do sino; a tela já tem o próprio título. */
+@media (max-width: 479px) { .topbar .topbar-titulo { display: none; } }
 
 /* Só aparece ao receber foco pelo teclado (WCAG 2.4.1). */
 .pular-conteudo {

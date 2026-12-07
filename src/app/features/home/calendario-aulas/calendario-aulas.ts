@@ -34,6 +34,8 @@ import { Input as AppInput } from '../../../shared/components/input/input';
 import { mensagemErro } from '../../../shared/utils/erro-http.util';
 import { HttpErrorResponse } from '@angular/common/http';
 import { feriadosNacionais } from '../../../shared/utils/feriados.util';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
+import { AnoLetivoModal } from '../../../core/layout/ano-letivo-modal';
 
 /** Dia sem chamada exibido: cadastrado pela ADRA (excecaoId) ou feriado nacional calculado (excecaoId null). */
 interface DiaSemAula {
@@ -48,13 +50,14 @@ type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'listWeek';
 @Component({
   selector: 'app-calendario-aulas',
   standalone: true,
-  imports: [FormsModule, Select, Button, Modal, FullCalendarModule, AppInput],
+  imports: [FormsModule, Select, Button, Modal, FullCalendarModule, AppInput, AnoLetivoModal],
   templateUrl: './calendario-aulas.html',
   styleUrl: './calendario-aulas.css',
 })
 export class CalendarioAulas implements OnInit {
   protected readonly excecaoService = inject(ExcecaoCalendarioService);
   protected readonly notaService = inject(NotaCalendarioService);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
 
   /** Referência ao componente do FullCalendar — necessária pra trocar de
    * visão (Mês/Semana) via API (`changeView`), já que `initialView` só
@@ -97,7 +100,11 @@ export class CalendarioAulas implements OnInit {
     events: this.todosEventos(),
     eventContent: (arg: EventContentArg) => this.renderEventContent(arg),
     eventClick: (arg: EventClickArg) => this.abrirDiaDoEvento(arg),
-    dayCellClassNames: (arg) => (this.excecoesPorData().has(this.dataIso(arg.date)) ? ['dia-sem-aula'] : []),
+    dayCellClassNames: (arg) => {
+      const dia = this.dataIso(arg.date);
+      if (this.excecoesPorData().has(dia)) return ['dia-sem-aula'];
+      return this.foraDoAnoLetivo(dia) ? ['dia-fora-ano-letivo'] : [];
+    },
     // Setas ‹ › / "Hoje" / troca de visão: guarda o período que ficou visível.
     datesSet: (arg: DatesSetArg) => this.aoMudarPeriodo(arg),
     dateClick: (arg: DateClickArg) => this.abrirDiaSelecionado(arg),
@@ -174,7 +181,57 @@ export class CalendarioAulas implements OnInit {
     }),
   );
 
+  /** Ano do período que está na tela (o do meio do mês/semana exibido). */
+  protected readonly anoNaTela = computed(() => {
+    const inicio = this.dataInicioFiltro();
+    const fim = this.dataFimFiltro();
+    if (!inicio || !fim) return new Date().getFullYear();
+    const meio = (new Date(inicio).getTime() + new Date(fim).getTime()) / 2;
+    return new Date(meio).getFullYear();
+  });
+  /** Ano letivo do ano na tela (null se o ano não está na lista). */
+  protected readonly anoLetivoNaTela = computed(() => this.anoTrabalho.periodoDe(this.anoNaTela()) ?? null);
+  /** O Coordenador só define o ano letivo do ano corrente ou do seguinte (mesma regra da API). */
+  protected readonly podeDefinirAnoLetivo = computed(() => {
+    const ano = this.anoNaTela();
+    const corrente = new Date().getFullYear();
+    const periodo = this.anoLetivoNaTela();
+    return this.podeGerenciar() && (ano === corrente || ano === corrente + 1) && !periodo?.encerrado;
+  });
+
+  /** Dias fora do ano letivo (sem chamada), em cinza no fundo. */
+  private readonly eventosForaDoAnoLetivo = computed<EventInput[]>(() =>
+    this.anoTrabalho.anos().filter((a) => a.configurado).flatMap((a) => [
+      { id: `fora-inicio-${a.ano}`, start: `${a.ano}-01-01`, end: a.inicio, display: 'background', classNames: ['fora-ano-letivo'] },
+      { id: `fora-fim-${a.ano}`, start: this.diaSeguinte(a.fim), end: `${a.ano + 1}-01-01`, display: 'background', classNames: ['fora-ano-letivo'] },
+    ]),
+  );
+
+  protected foraDoAnoLetivo(dia: string): boolean {
+    const periodo = this.anoTrabalho.periodoDe(Number(dia.slice(0, 4)));
+    return !!periodo?.configurado && (dia < periodo.inicio || dia > periodo.fim);
+  }
+
+  protected dataBr(iso: string): string {
+    return iso.split('-').reverse().join('/');
+  }
+
+  private diaSeguinte(iso: string): string {
+    const [ano, mes, dia] = iso.split('-').map(Number);
+    return this.dataIso(new Date(ano, mes - 1, dia + 1));
+  }
+
+  // ---- Ano letivo (Coordenador): o mesmo modal do topo ----
+  readonly mostrarAnoLetivo = signal(false);
+  readonly anoDoModal = signal(new Date().getFullYear());
+
+  abrirAnoLetivo(): void {
+    this.anoDoModal.set(this.anoNaTela());
+    this.mostrarAnoLetivo.set(true);
+  }
+
   readonly todosEventos = computed<EventInput[]>(() => [
+    ...this.eventosForaDoAnoLetivo(),
     ...this.eventosExcecao(),
     ...this.eventosNotas(),
   ]);

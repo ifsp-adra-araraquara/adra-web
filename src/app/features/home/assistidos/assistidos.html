@@ -1,8 +1,14 @@
 <section class="page" id="page-assistidos">
   <header class="page-header">
     <div class="page-header-texto">
-      <h1>Atendidos</h1>
-      <p class="page-intro">Cadastro e acompanhamento dos atendidos.</p>
+      <h1>Atendidos @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</h1>
+      <p class="page-intro">
+        @if (anoTrabalho.foraDoPadrao()) {
+          Atendidos matriculados em {{ anoTrabalho.ano() }}. Para voltar ao ano em curso, troque o ano no topo.
+        } @else {
+          Cadastro e acompanhamento dos atendidos.
+        }
+      </p>
     </div>
 
     @if (podeEditarCadastro()) {

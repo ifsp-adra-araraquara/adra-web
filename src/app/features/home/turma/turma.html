@@ -1,10 +1,15 @@
 <section class="page" id="page-turmas">
   <header class="page-header">
     <div class="page-header-texto">
-      <h1>Grupos</h1>
+      <h1>Grupos @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</h1>
       <p class="page-intro">
-        Cada grupo define turno, faixa etária e capacidade máxima. Grupos inativos ficam no histórico e não
-        recebem novos vínculos.
+        @if (anoTrabalho.foraDoPadrao()) {
+          Ocupação e atendidos de cada grupo em {{ anoTrabalho.ano() }}. Os grupos de {{ anoTrabalho.ano() }} são definidos
+          na rematrícula; vincular atendidos e corrigir a data de entrada ficam no ano em curso.
+        } @else {
+          Cada grupo define turno, faixa etária e capacidade máxima. Grupos inativos ficam no histórico e não
+          recebem novos vínculos.
+        }
       </p>
     </div>
 
@@ -171,14 +176,16 @@
         </button>
 
         @if (isCoordenador()) {
-          <button type="button" class="drawer-acao" (click)="fecharDrawerTurma(); abrirModalVincularAlunos(turma)">
-            <app-icon name="user-plus" />
-            Vincular atendidos
-          </button>
-          <button type="button" class="drawer-acao" (click)="fecharDrawerTurma(); abrirCorrecaoEntrada(turma)">
-            <app-icon name="calendar" />
-            Corrigir data de entrada
-          </button>
+          @if (!anoTrabalho.foraDoPadrao()) {
+            <button type="button" class="drawer-acao" (click)="fecharDrawerTurma(); abrirModalVincularAlunos(turma)">
+              <app-icon name="user-plus" />
+              Vincular atendidos
+            </button>
+            <button type="button" class="drawer-acao" (click)="fecharDrawerTurma(); abrirCorrecaoEntrada(turma)">
+              <app-icon name="calendar" />
+              Corrigir data de entrada
+            </button>
+          }
           <button type="button" class="drawer-acao" (click)="fecharDrawerTurma(); abrirListaEvento(turma)">
             <app-icon name="file-text" />
             Imprimir lista para evento
