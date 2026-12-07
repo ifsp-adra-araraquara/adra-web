@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { FiltrosSemanario, SemanarioService } from '../../../core/semanario.service';
 import { SemanarioResponseDTO } from '../../../shared/models/semanario/SemanarioResponseDTO';
+import { SemanaDoGrupoDTO } from '../../../shared/models/semanario/SemanaDoGrupo';
+import { SemanariosDaSemana } from './semanarios-da-semana';
 import { OficinaResponseDTO } from '../../../shared/models/oficina/OficinaResponseDTO';
 import { TurmaResponseDTO } from '../../../shared/models/turma/TurmaResponseDTO';
 import { TabelaSemanarios } from '../../../shared/components/tabela-semanarios/tabela-semanarios';
@@ -21,6 +23,11 @@ const TAMANHO_PAGINA = 20;
 const ESPERA_BUSCA_MS = 350;
 
 type ModoPeriodo = 'semana' | 'todas';
+
+/** Busca sem diferença de maiúsculas e acentos. */
+function normalizar(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
 
 function erroOu(e: unknown, padrao: string): string {
   return e instanceof HttpErrorResponse ? mensagemErro(e, padrao) : padrao;
@@ -44,13 +51,14 @@ function opcoes<T>(
 }
 
 /**
- * Semanários de todas as oficinas, para a coordenação: a mesma visão do Oficineiro (que vê só os
- * das oficinas dele), com navegação por semana, filtros por busca, grupo e oficina e paginação.
- * Filtros e paginação rodam na API (GET /api/semanarios).
+ * Semanários de todas as oficinas, para a coordenação.
+ * "Por semana": agrupados por grupo, com as oficinas pendentes (GET /api/semanarios/semana); os
+ * filtros rodam aqui, porque são poucos itens por semana.
+ * "Todas as semanas": tabela com filtros e paginação na API (GET /api/semanarios).
  */
 @Component({
   selector: 'app-semanarios',
-  imports: [FormsModule, TabelaSemanarios, NavegadorSemana, Select, Input, Button, Icon],
+  imports: [FormsModule, TabelaSemanarios, SemanariosDaSemana, NavegadorSemana, Select, Input, Button, Icon],
   templateUrl: './semanarios.html',
   styleUrl: './semanarios.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +69,8 @@ export class Semanarios implements OnInit {
   private readonly api = environment.apiUrl;
 
   readonly semanarios = signal<SemanarioResponseDTO[]>([]);
+  /** Modo "Por semana": grupos com o semanário de cada oficina (ou pendente). */
+  readonly semanaGrupos = signal<SemanaDoGrupoDTO[]>([]);
   readonly carregando = signal(true);
   readonly erro = signal<string | null>(null);
 
@@ -83,11 +93,31 @@ export class Semanarios implements OnInit {
   readonly temAnterior = computed(() => this.pagina() > 0);
   readonly temProxima = computed(() => this.pagina() < this.totalPaginas() - 1);
 
+  /** "Por semana" com os filtros aplicados: some a oficina que não bate e o grupo que ficar vazio. */
+  readonly gruposFiltrados = computed(() => {
+    const termo = normalizar(this.busca());
+    const grupoId = this.grupoId();
+    const oficinaId = this.oficinaId();
+    return this.semanaGrupos()
+      .filter((g) => grupoId === null || g.turmaId === grupoId)
+      .map((g) => ({
+        ...g,
+        oficinas: g.oficinas.filter(
+          (o) =>
+            (oficinaId === null || o.oficinaId === oficinaId) &&
+            (!termo ||
+              [g.nomeTurma, o.nomeOficina, o.nomeOficineiro, o.semanario?.conteudoPrevisto, o.semanario?.nomeEnviadoPor]
+                .some((texto) => !!texto && normalizar(texto).includes(termo))),
+        ),
+      }))
+      .filter((g) => g.oficinas.length > 0);
+  });
+
   readonly temFiltro = computed(() => !!this.busca().trim() || this.grupoId() !== null || this.oficinaId() !== null);
 
   readonly vazio = computed(() => {
     if (this.temFiltro()) return 'Nenhum semanário encontrado com esses filtros.';
-    return this.modo() === 'semana' ? 'Nenhum semanário enviado nesta semana.' : 'Nenhum semanário enviado ainda.';
+    return this.modo() === 'semana' ? 'Nenhuma oficina com grupo ativo nesta semana.' : 'Nenhum semanário enviado ainda.';
   });
 
   private esperaBusca: ReturnType<typeof setTimeout> | undefined;
@@ -119,17 +149,18 @@ export class Semanarios implements OnInit {
   mudarBusca(valor: string): void {
     this.busca.set(valor);
     clearTimeout(this.esperaBusca);
+    if (this.modo() === 'semana') return; // filtra na tela
     this.esperaBusca = setTimeout(() => this.carregar(0), ESPERA_BUSCA_MS);
   }
 
   mudarGrupo(id: number | null): void {
     this.grupoId.set(id);
-    this.carregar(0);
+    if (this.modo() === 'todas') this.carregar(0);
   }
 
   mudarOficina(id: number | null): void {
     this.oficinaId.set(id);
-    this.carregar(0);
+    if (this.modo() === 'todas') this.carregar(0);
   }
 
   limparFiltros(): void {
@@ -137,7 +168,7 @@ export class Semanarios implements OnInit {
     this.busca.set('');
     this.grupoId.set(null);
     this.oficinaId.set(null);
-    this.carregar(0);
+    if (this.modo() === 'todas') this.carregar(0);
   }
 
   // ---- Paginação ----
@@ -174,6 +205,12 @@ export class Semanarios implements OnInit {
     this.carregando.set(true);
     this.erro.set(null);
     try {
+      if (this.modo() === 'semana') {
+        const grupos = await this.semanarioService.daSemana(this.semana());
+        if (requisicao !== this.requisicao) return;
+        this.semanaGrupos.set(grupos);
+        return;
+      }
       const resposta = await this.semanarioService.listar(filtros);
       if (requisicao !== this.requisicao) return;
       this.semanarios.set(resposta.conteudo);
@@ -183,6 +220,7 @@ export class Semanarios implements OnInit {
     } catch (e) {
       if (requisicao !== this.requisicao) return;
       this.semanarios.set([]);
+      this.semanaGrupos.set([]);
       this.erro.set(erroOu(e, 'Não foi possível carregar os semanários.'));
     } finally {
       if (requisicao === this.requisicao) this.carregando.set(false);

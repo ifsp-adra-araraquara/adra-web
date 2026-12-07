@@ -42,7 +42,8 @@
   color: var(--rotulo, #3f464b);
 }
 
-.lista.recarregando {
+.lista.recarregando,
+app-semanarios-da-semana.recarregando {
   opacity: 0.6;
   transition: opacity 0.15s;
 }
