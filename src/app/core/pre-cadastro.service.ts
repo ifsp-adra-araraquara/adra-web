@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   AnexosPreCadastro,
+  CorrecaoPreCadastroDTO,
   PreCadastroRequestDTO,
   PreCadastroResponseDTO,
   PreCadastroResumoDTO,
@@ -81,6 +82,18 @@ export class PreCadastroService {
   /** "Matrícula do próximo ano": muda o ano da inscrição sem aprovar (ou devolve ao ano atual). */
   moverParaAno(preCadastroId: number, ano: number): Promise<PreCadastroResponseDTO> {
     return firstValueFrom(this.http.patch<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/ano`, { ano }));
+  }
+
+  /** Correção da inscrição na avaliação: fica gravada e vale para a lista, a impressão e a aprovação. */
+  corrigir(preCadastroId: number, dto: CorrecaoPreCadastroDTO): Promise<PreCadastroResponseDTO> {
+    return firstValueFrom(this.http.put<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/dados`, dto));
+  }
+
+  /** "É a mesma pessoa": a ficha antiga sem CPF recebe o CPF da inscrição (vira rematrícula). */
+  vincularFicha(preCadastroId: number, assistidoId: number): Promise<PreCadastroResponseDTO> {
+    return firstValueFrom(
+      this.http.post<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/vincular-ficha`, { assistidoId }),
+    );
   }
 
   salvarObservacao(preCadastroId: number, observacao: string): Promise<void> {

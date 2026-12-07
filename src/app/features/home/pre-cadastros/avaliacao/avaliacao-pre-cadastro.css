@@ -40,3 +40,4 @@ textarea { width: 100%; min-height: 80px; resize: vertical; font-family: inherit
 }
 .rodape .notice { margin-bottom: 10px; }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.acoes-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; }

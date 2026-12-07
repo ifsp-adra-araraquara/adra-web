@@ -123,6 +123,9 @@ export function haQuantoTempo(criadoEm: string, agora: Date): string {
           <p class="page-intro">Inscrições enviadas pelas famílias pelo link público.</p>
         </div>
         <div class="page-header-acoes">
+          <a class="btn btn-ghost btn-sm link-imprimir" routerLink="/pre-cadastros/imprimir" [queryParams]="paraImprimir()">
+            <app-icon name="file-text" [size]="16" /> Imprimir lista
+          </a>
           <app-link-inscricao [ano]="anoDaInscricao()" [aberta]="inscricaoAberta()" />
         </div>
       </header>
@@ -389,6 +392,9 @@ export class PreCadastros implements OnInit {
     saude: this.comProblemaSaude() ? 1 : null,
     naoVistas: this.somenteNaoVistas() ? 1 : null,
   }));
+
+  /** A lista impressa abre na aba e no ano que estão na tela. */
+  protected readonly paraImprimir = computed(() => ({ situacao: this.status(), ano: this.ano() ?? 'todos' }));
 
   protected readonly programasMarcados = computed(() => programasMarcados(this.programas()));
 

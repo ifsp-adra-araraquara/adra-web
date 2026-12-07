@@ -39,6 +39,7 @@ import { TermosAssistidoForm } from '../../assistidos/termos/termos-assistido';
 import { ResponsaveisPendentes } from '../../assistidos/novo/responsaveis-pendentes';
 import { RespostasFamilia } from './respostas-familia';
 import { ComparacaoRematricula } from './comparacao-rematricula';
+import { CorrecaoInscricao } from './correcao-inscricao';
 
 const ROTULOS_ANEXO: Partial<Record<CategoriaArquivo, string>> = {
   [CategoriaArquivo.FOTO_PERFIL]: 'Foto do atendido',
@@ -111,6 +112,7 @@ function dadosDaFicha(a: AssistidoRequestDTO): string {
     ResponsaveisPendentes,
     RespostasFamilia,
     ComparacaoRematricula,
+    CorrecaoInscricao,
   ],
   templateUrl: './avaliacao-pre-cadastro.html',
   styleUrl: './avaliacao-pre-cadastro.css',
@@ -151,6 +153,10 @@ export class AvaliacaoPreCadastro implements OnInit {
     const original = this.fichaOriginal();
     return !!original && this.fichaEditavel() && dadosDaFicha(original) !== dadosDaFicha(this.assistido());
   });
+
+  protected readonly confirmandoMesmaPessoa = signal(false);
+  protected readonly vinculando = signal(false);
+  protected readonly erroMesmaPessoa = signal<string | null>(null);
 
   protected readonly modalReprovar = signal(false);
   protected readonly motivo = signal('');
@@ -264,6 +270,33 @@ export class AvaliacaoPreCadastro implements OnInit {
       }
       return novo as unknown as AssistidoRequestDTO;
     });
+  }
+
+  /**
+   * Inscrição corrigida: recarrega tudo (cadastro, comparação, avisos) a partir do que ficou gravado.
+   * A observação ainda não salva continua como está.
+   */
+  protected async aoCorrigir(): Promise<void> {
+    const observacao = this.observacao();
+    await this.carregar();
+    this.observacao.set(observacao);
+  }
+
+  /** "É a mesma pessoa": a ficha sem CPF recebe o da inscrição e a avaliação vira rematrícula. */
+  protected async vincularFicha(): Promise<void> {
+    const possivel = this.detalhe()?.possivelMesmoAtendido;
+    if (!possivel || this.vinculando()) return;
+    this.vinculando.set(true);
+    this.erroMesmaPessoa.set(null);
+    try {
+      await this.service.vincularFicha(this.preCadastroId, possivel.assistidoId);
+      this.confirmandoMesmaPessoa.set(false);
+      await this.aoCorrigir();
+    } catch (e) {
+      this.erroMesmaPessoa.set(mensagemErro(e as HttpErrorResponse, 'Não foi possível usar esta ficha. Tente de novo.'));
+    } finally {
+      this.vinculando.set(false);
+    }
   }
 
   protected async aprovar(): Promise<void> {

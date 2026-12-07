@@ -159,6 +159,14 @@ export const routes: Routes = [
         canActivate: [roleGuard],
       },
       {
+        path: 'pre-cadastros/imprimir',
+        title: 'Imprimir lista de inscrições',
+        loadComponent: () =>
+          import('./features/home/pre-cadastros/lista-inscricoes/lista-inscricoes').then((m) => m.ListaInscricoes),
+        data: { roles: [Role.COORD, Role.ASSISTENTE] },
+        canActivate: [roleGuard],
+      },
+      {
         path: 'pre-cadastros/:id',
         title: 'Avaliar pré-cadastro',
         loadComponent: () =>

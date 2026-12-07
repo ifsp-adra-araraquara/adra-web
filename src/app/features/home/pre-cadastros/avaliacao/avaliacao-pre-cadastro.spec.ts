@@ -56,6 +56,20 @@ async function responderFicha(ficha: object): Promise<void> {
   throw new Error('a tela não pediu a ficha do atendido');
 }
 
+/** Responde o GET dos grupos quando a tela recarrega (a correção e o "É a mesma pessoa" refazem tudo). */
+async function responderTurmas(): Promise<void> {
+  const http = TestBed.inject(HttpTestingController);
+  for (let tentativa = 0; tentativa < 10; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve));
+    const pedidos = http.match((req) => req.url.endsWith('/api/turmas'));
+    if (pedidos.length) {
+      pedidos.forEach((req) => req.flush([]));
+      return;
+    }
+  }
+  throw new Error('a tela não recarregou os grupos');
+}
+
 describe('AvaliacaoPreCadastro', () => {
   let fixture: ComponentFixture<AvaliacaoPreCadastro>;
   const service = {
@@ -68,6 +82,8 @@ describe('AvaliacaoPreCadastro', () => {
     comparacao: vi.fn(),
     rematricular: vi.fn(),
     moverParaAno: vi.fn(),
+    corrigir: vi.fn(),
+    vincularFicha: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -131,7 +147,68 @@ describe('AvaliacaoPreCadastro', () => {
 
     expect(texto()).toContain('Pode ser rematrícula');
     expect(texto()).toContain('Crianca Ficha Antiga');
-    expect(texto()).toContain('complete o CPF na ficha');
+    expect(texto()).toContain('a ficha recebe o CPF desta inscrição');
+  });
+
+  it('"É a mesma pessoa" leva o CPF para a ficha antiga e recarrega a avaliação', async () => {
+    const componente = fixture.componentInstance as unknown as { detalhe: { set(d: PreCadastroResponseDTO): void } };
+    componente.detalhe.set({
+      ...detalhe,
+      possivelMesmoAtendido: { assistidoId: 42, nomeCompleto: 'Crianca Ficha Antiga', fichaSemCpf: true },
+    });
+    fixture.detectChanges();
+    service.vincularFicha.mockResolvedValue(detalhe);
+
+    botao('É a mesma pessoa').click();
+    fixture.detectChanges();
+    expect(texto()).toContain('vai receber o CPF desta inscrição');
+    botao('Sim, usar esta ficha').click();
+    await responderTurmas();
+    await fixture.whenStable();
+
+    expect(service.vincularFicha).toHaveBeenCalledWith(5, 42);
+    expect(service.buscar).toHaveBeenCalledTimes(2);
+  });
+
+  it('ficha com outro CPF: não oferece "É a mesma pessoa" e orienta corrigir um dos CPFs', () => {
+    const componente = fixture.componentInstance as unknown as { detalhe: { set(d: PreCadastroResponseDTO): void } };
+    componente.detalhe.set({
+      ...detalhe,
+      possivelMesmoAtendido: { assistidoId: 42, nomeCompleto: 'Crianca Ficha Antiga', fichaSemCpf: false },
+    });
+    fixture.detectChanges();
+
+    expect(botao('É a mesma pessoa')).toBeUndefined();
+    expect(texto()).toContain('um dos CPFs está errado');
+  });
+
+  it('corrige o nome na inscrição, grava e refaz o cadastro com o nome corrigido', async () => {
+    service.corrigir.mockResolvedValue({ ...detalhe, nomeCompleto: 'Criança Teste Corrigida' });
+    service.buscar.mockResolvedValue({ ...detalhe, nomeCompleto: 'Criança Teste Corrigida' });
+    service.rascunhoAssistido.mockResolvedValue({
+      nomeCompleto: 'Criança Teste Corrigida',
+      cpf: '56532228281',
+      responsaveis: [responsavel],
+    });
+
+    botao('Corrigir dados da inscrição').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialogo = (fixture.nativeElement as HTMLElement).ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
+    const nome = dialogo.querySelector('input') as HTMLInputElement;
+    expect(nome.value).toBe('Crianca Teste');
+    nome.value = 'Criança Teste Corrigida';
+    nome.dispatchEvent(new Event('input'));
+    [...dialogo.querySelectorAll('button')].find((b) => b.textContent?.includes('Salvar correção'))!.click();
+    await responderTurmas();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service.corrigir).toHaveBeenCalledWith(5, expect.objectContaining({ nomeCompleto: 'Criança Teste Corrigida', cpf: '56532228281' }));
+    expect(texto()).toContain('Criança Teste Corrigida');
+    const componente = fixture.componentInstance as unknown as { assistido(): { nomeCompleto: string } };
+    expect(componente.assistido().nomeCompleto).toBe('Criança Teste Corrigida');
   });
 
   it('avisa o que a família não enviou', () => {
