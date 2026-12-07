@@ -85,6 +85,8 @@ export interface PreCadastroResumoDTO {
   vistoAssistenteSocial: boolean;
   /** Ano letivo da inscrição. */
   anoReferencia: number;
+  /** Aprovados: grupo atual do atendido (null sem grupo ou não aprovado). */
+  nomeTurma?: string | null;
 }
 
 /** Comprovante de endereço (obrigatório), foto e documentos enviados junto com a inscrição. */
@@ -133,4 +135,40 @@ export interface PossivelMesmoAtendido {
   nomeCompleto: string;
   /** A ficha está sem CPF (o normal em fichas antigas). */
   fichaSemCpf: boolean;
+}
+
+/** Pessoa corrigida na avaliação (mãe, pai ou responsável legal): só identificação e contato. */
+export interface PessoaCorrigidaDTO {
+  nomeCompleto: string;
+  cpf: string | null;
+  dataNascimento?: string | null;
+  telefone: string | null;
+  parentesco?: string | null;
+}
+
+/**
+ * Correção da inscrição pela equipe (espelha CorrecaoPreCadastroRequestDTO). Renda, saúde e
+ * autorizações não entram: são respostas da família e se ajustam na ficha ao aprovar.
+ */
+export interface CorrecaoPreCadastroDTO {
+  nomeCompleto: string;
+  dataNascimento: string | null;
+  cpf: string | null;
+  sexo: Sexo | null;
+  email: string | null;
+  mae: PessoaCorrigidaDTO | null;
+  pai: PessoaCorrigidaDTO | null;
+  responsavelLegal: PessoaCorrigidaDTO | null;
+  enderecoFamilia: EnderecoDTO | null;
+  contatoEmergencia: { nome: string; telefone: string } | null;
+}
+
+/** Antes de desfazer uma aprovação (espelha DesfazerAprovacaoPreviaDTO). */
+export interface DesfazerAprovacaoPreviaDTO {
+  permitido: boolean;
+  /** Família nova: a ficha sai junto. Rematrícula: sai só a matrícula do ano. */
+  apagaFicha: boolean;
+  nomeAtendido: string | null;
+  /** Quando não dá: o porquê e o que fazer (em geral, o pedido de desligamento). */
+  impedimento: string | null;
 }

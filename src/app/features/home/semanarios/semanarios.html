@@ -72,7 +72,21 @@
     <div class="notice notice-error" role="alert">{{ erro() }}</div>
   }
 
-  @if (carregando() && semanarios().length === 0) {
+  @if (modo() === 'semana') {
+    @if (carregando() && semanaGrupos().length === 0) {
+      <p class="muted estado">Carregando…</p>
+    } @else if (gruposFiltrados().length === 0) {
+      @if (!erro()) {
+        <p class="muted estado">{{ vazio() }}</p>
+      }
+    } @else {
+      <app-semanarios-da-semana
+        [class.recarregando]="carregando()"
+        [grupos]="gruposFiltrados()"
+        (remover)="remover($event)"
+      />
+    }
+  } @else if (carregando() && semanarios().length === 0) {
     <p class="muted estado">Carregando…</p>
   } @else if (semanarios().length === 0) {
     @if (!erro()) {
@@ -80,7 +94,7 @@
     }
   } @else {
     <div class="card lista" [class.recarregando]="carregando()">
-      <app-tabela-semanarios [semanarios]="semanarios()" [podeRemover]="true" (remover)="remover($event)" />
+      <app-tabela-semanarios [semanarios]="semanarios()" [podeRemover]="true" [paginarNaTabela]="false" (remover)="remover($event)" />
     </div>
 
     @if (totalPaginas() > 1) {

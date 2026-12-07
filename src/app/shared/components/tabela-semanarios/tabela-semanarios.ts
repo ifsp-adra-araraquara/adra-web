@@ -28,6 +28,7 @@ import { TooltipDirective } from '../tooltip/tooltip';
       [data]="semanarios()"
       [trackBy]="porId"
       [rowClick]="ver"
+      [pageSize]="paginarNaTabela() ? 10 : semanarios().length || 1"
     >
       <ng-template #cell let-s let-column="column">
         @if (column.key === 'plano') {
@@ -75,6 +76,8 @@ export class TabelaSemanarios {
   semanarios = input.required<SemanarioResponseDTO[]>();
   mostrarOficina = input(true);
   podeRemover = input(false);
+  /** false = a página já pagina (API); a tabela mostra tudo o que recebeu, sem paginador próprio. */
+  paginarNaTabela = input(true);
   remover = output<SemanarioResponseDTO>();
 
   protected readonly colunas = computed<TableColumn<SemanarioResponseDTO>[]>(() => [

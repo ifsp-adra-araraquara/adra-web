@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   AnexosPreCadastro,
+  CorrecaoPreCadastroDTO,
+  DesfazerAprovacaoPreviaDTO,
   PreCadastroRequestDTO,
   PreCadastroResponseDTO,
   PreCadastroResumoDTO,
@@ -81,6 +83,33 @@ export class PreCadastroService {
   /** "Matrícula do próximo ano": muda o ano da inscrição sem aprovar (ou devolve ao ano atual). */
   moverParaAno(preCadastroId: number, ano: number): Promise<PreCadastroResponseDTO> {
     return firstValueFrom(this.http.patch<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/ano`, { ano }));
+  }
+
+  /** Correção da inscrição na avaliação: fica gravada e vale para a lista, a impressão e a aprovação. */
+  corrigir(preCadastroId: number, dto: CorrecaoPreCadastroDTO): Promise<PreCadastroResponseDTO> {
+    return firstValueFrom(this.http.put<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/dados`, dto));
+  }
+
+  /** "É a mesma pessoa": a ficha antiga sem CPF recebe o CPF da inscrição (vira rematrícula). */
+  vincularFicha(preCadastroId: number, assistidoId: number): Promise<PreCadastroResponseDTO> {
+    return firstValueFrom(
+      this.http.post<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/vincular-ficha`, { assistidoId }),
+    );
+  }
+
+  /** Se a aprovação pode ser desfeita e o que sai junto. Só o Coordenador. */
+  previaDesfazerAprovacao(preCadastroId: number): Promise<DesfazerAprovacaoPreviaDTO> {
+    return firstValueFrom(this.http.get<DesfazerAprovacaoPreviaDTO>(`${this.api}/${preCadastroId}/desfazer-aprovacao`));
+  }
+
+  /** Aprovação por engano: a inscrição volta para a lista de espera. */
+  desfazerAprovacao(preCadastroId: number): Promise<PreCadastroResponseDTO> {
+    return firstValueFrom(this.http.post<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/desfazer-aprovacao`, null));
+  }
+
+  /** Reprovada por engano: volta para a lista de espera. */
+  reconsiderar(preCadastroId: number): Promise<PreCadastroResponseDTO> {
+    return firstValueFrom(this.http.post<PreCadastroResponseDTO>(`${this.api}/${preCadastroId}/reconsiderar`, null));
   }
 
   salvarObservacao(preCadastroId: number, observacao: string): Promise<void> {

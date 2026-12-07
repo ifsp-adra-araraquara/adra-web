@@ -7,6 +7,8 @@ import { PreCadastroService } from '../../../../core/pre-cadastro.service';
 import { PreCadastroResponseDTO } from '../../../../shared/models/precadastro/PreCadastro';
 import { ComparacaoRematriculaDTO } from '../../../../shared/models/matricula/Matricula';
 import { AvaliacaoPreCadastro } from './avaliacao-pre-cadastro';
+import { AuthService } from '../../../../core/auth.service';
+import { Role } from '../../../../shared/enum/role.enum';
 
 // Dados inventados.
 const detalhe = {
@@ -56,6 +58,20 @@ async function responderFicha(ficha: object): Promise<void> {
   throw new Error('a tela não pediu a ficha do atendido');
 }
 
+/** Responde o GET dos grupos quando a tela recarrega (a correção e o "É a mesma pessoa" refazem tudo). */
+async function responderTurmas(): Promise<void> {
+  const http = TestBed.inject(HttpTestingController);
+  for (let tentativa = 0; tentativa < 10; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve));
+    const pedidos = http.match((req) => req.url.endsWith('/api/turmas'));
+    if (pedidos.length) {
+      pedidos.forEach((req) => req.flush([]));
+      return;
+    }
+  }
+  throw new Error('a tela não recarregou os grupos');
+}
+
 describe('AvaliacaoPreCadastro', () => {
   let fixture: ComponentFixture<AvaliacaoPreCadastro>;
   const service = {
@@ -68,10 +84,17 @@ describe('AvaliacaoPreCadastro', () => {
     comparacao: vi.fn(),
     rematricular: vi.fn(),
     moverParaAno: vi.fn(),
+    corrigir: vi.fn(),
+    vincularFicha: vi.fn(),
+    previaDesfazerAprovacao: vi.fn(),
+    desfazerAprovacao: vi.fn(),
+    reconsiderar: vi.fn(),
   };
+  const auth = { perfil: Role.ASSISTENTE as Role, currentProfile: () => auth.perfil };
 
   beforeEach(async () => {
     Object.values(service).forEach((fn) => fn.mockReset());
+    auth.perfil = Role.ASSISTENTE;
     service.buscar.mockResolvedValue(detalhe);
     service.rascunhoAssistido.mockResolvedValue({
       nomeCompleto: 'Crianca Teste',
@@ -87,6 +110,7 @@ describe('AvaliacaoPreCadastro', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PreCadastroService, useValue: service },
+        { provide: AuthService, useValue: auth },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }) } } },
       ],
     }).compileComponents();
@@ -131,7 +155,135 @@ describe('AvaliacaoPreCadastro', () => {
 
     expect(texto()).toContain('Pode ser rematrícula');
     expect(texto()).toContain('Crianca Ficha Antiga');
-    expect(texto()).toContain('complete o CPF na ficha');
+    expect(texto()).toContain('a ficha recebe o CPF desta inscrição');
+  });
+
+  it('"É a mesma pessoa" leva o CPF para a ficha antiga e recarrega a avaliação', async () => {
+    const componente = fixture.componentInstance as unknown as { detalhe: { set(d: PreCadastroResponseDTO): void } };
+    componente.detalhe.set({
+      ...detalhe,
+      possivelMesmoAtendido: { assistidoId: 42, nomeCompleto: 'Crianca Ficha Antiga', fichaSemCpf: true },
+    });
+    fixture.detectChanges();
+    service.vincularFicha.mockResolvedValue(detalhe);
+
+    botao('É a mesma pessoa').click();
+    fixture.detectChanges();
+    expect(texto()).toContain('vai receber o CPF desta inscrição');
+    botao('Sim, usar esta ficha').click();
+    await responderTurmas();
+    await fixture.whenStable();
+
+    expect(service.vincularFicha).toHaveBeenCalledWith(5, 42);
+    expect(service.buscar).toHaveBeenCalledTimes(2);
+  });
+
+  describe('aprovado ou reprovado por engano', () => {
+    const aprovado = { ...detalhe, status: 'CONVERTIDO', assistidoId: 42, revisadoPorNome: 'Assistente' } as PreCadastroResponseDTO;
+
+    /** Reabre a tela já com a inscrição decidida (a prévia só é pedida ao carregar). */
+    async function abrirDecidida(d: PreCadastroResponseDTO): Promise<void> {
+      service.buscar.mockResolvedValue(d);
+      fixture = TestBed.createComponent(AvaliacaoPreCadastro);
+      fixture.detectChanges();
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('Coordenador desfaz a aprovação e a inscrição volta para a lista de espera', async () => {
+      auth.perfil = Role.COORD;
+      service.previaDesfazerAprovacao.mockResolvedValue({ permitido: true, apagaFicha: true, nomeAtendido: 'Crianca Teste', impedimento: null });
+      await abrirDecidida(aprovado);
+      service.desfazerAprovacao.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+      service.buscar.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+
+      botao('Desfazer aprovação').click();
+      fixture.detectChanges();
+      expect(texto()).toContain('A ficha de Crianca Teste, a matrícula de 2027');
+      const confirmar = [...(fixture.nativeElement as HTMLElement).ownerDocument.querySelectorAll('[role="dialog"] button')]
+        .find((b) => b.textContent?.includes('Desfazer aprovação')) as HTMLButtonElement;
+      confirmar.click();
+      await responderTurmas();
+      await fixture.whenStable();
+
+      expect(service.desfazerAprovacao).toHaveBeenCalledWith(5);
+      expect(service.buscar).toHaveBeenCalledTimes(3);
+    });
+
+    it('com histórico, mostra o porquê e não oferece desfazer', async () => {
+      auth.perfil = Role.COORD;
+      service.previaDesfazerAprovacao.mockResolvedValue({
+        permitido: false, apagaFicha: false, nomeAtendido: null,
+        impedimento: 'Crianca Teste já tem presença registrada. Para tirar o atendido sem perder o histórico, use o pedido de desligamento.',
+      });
+      await abrirDecidida(aprovado);
+
+      expect(botao('Desfazer aprovação')).toBeUndefined();
+      expect(texto()).toContain('Não dá para desfazer a aprovação');
+      expect(texto()).toContain('pedido de desligamento');
+    });
+
+    it('Assistente Social não vê "Desfazer aprovação" (nem pede a prévia)', async () => {
+      await abrirDecidida(aprovado);
+      expect(service.previaDesfazerAprovacao).not.toHaveBeenCalled();
+      expect(botao('Desfazer aprovação')).toBeUndefined();
+    });
+
+    it('reprovada por engano: "Reconsiderar" volta para a lista de espera', async () => {
+      await abrirDecidida({ ...detalhe, status: 'DESCARTADO', motivoReprovacao: 'Engano' } as PreCadastroResponseDTO);
+      service.reconsiderar.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+      service.buscar.mockResolvedValue({ ...detalhe, status: 'LISTA_ESPERA' });
+
+      botao('Reconsiderar').click();
+      fixture.detectChanges();
+      botao('Voltar para a lista de espera').click();
+      await responderTurmas();
+      await fixture.whenStable();
+
+      expect(service.reconsiderar).toHaveBeenCalledWith(5);
+    });
+  });
+
+  it('ficha com outro CPF: não oferece "É a mesma pessoa" e orienta corrigir um dos CPFs', () => {
+    const componente = fixture.componentInstance as unknown as { detalhe: { set(d: PreCadastroResponseDTO): void } };
+    componente.detalhe.set({
+      ...detalhe,
+      possivelMesmoAtendido: { assistidoId: 42, nomeCompleto: 'Crianca Ficha Antiga', fichaSemCpf: false },
+    });
+    fixture.detectChanges();
+
+    expect(botao('É a mesma pessoa')).toBeUndefined();
+    expect(texto()).toContain('um dos CPFs está errado');
+  });
+
+  it('corrige o nome na inscrição, grava e refaz o cadastro com o nome corrigido', async () => {
+    service.corrigir.mockResolvedValue({ ...detalhe, nomeCompleto: 'Criança Teste Corrigida' });
+    service.buscar.mockResolvedValue({ ...detalhe, nomeCompleto: 'Criança Teste Corrigida' });
+    service.rascunhoAssistido.mockResolvedValue({
+      nomeCompleto: 'Criança Teste Corrigida',
+      cpf: '56532228281',
+      responsaveis: [responsavel],
+    });
+
+    botao('Corrigir dados da inscrição').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialogo = (fixture.nativeElement as HTMLElement).ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
+    const nome = dialogo.querySelector('input') as HTMLInputElement;
+    expect(nome.value).toBe('Crianca Teste');
+    nome.value = 'Criança Teste Corrigida';
+    nome.dispatchEvent(new Event('input'));
+    [...dialogo.querySelectorAll('button')].find((b) => b.textContent?.includes('Salvar correção'))!.click();
+    await responderTurmas();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service.corrigir).toHaveBeenCalledWith(5, expect.objectContaining({ nomeCompleto: 'Criança Teste Corrigida', cpf: '56532228281' }));
+    expect(texto()).toContain('Criança Teste Corrigida');
+    const componente = fixture.componentInstance as unknown as { assistido(): { nomeCompleto: string } };
+    expect(componente.assistido().nomeCompleto).toBe('Criança Teste Corrigida');
   });
 
   it('avisa o que a família não enviou', () => {

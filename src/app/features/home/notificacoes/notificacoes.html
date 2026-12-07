@@ -7,13 +7,11 @@
         Os avisos que o sistema mandou para você, os mais novos primeiro. As pendências do dia continuam no sino.
       </p>
     </div>
-    @if (haNaoLidas()) {
-      <div class="page-header-acoes">
-        <app-button variant="secondary" size="sm" [loading]="marcando()" (click)="marcarTodas()">
-          Marcar todas como lidas
-        </app-button>
-      </div>
-    }
+    <div class="page-header-acoes">
+      <app-button variant="secondary" size="sm" [loading]="marcando()" [disabled]="!haNaoLidas()" (click)="marcarTodas()">
+        {{ haNaoLidas() ? 'Marcar todas como lidas' : 'Todas lidas' }}
+      </app-button>
+    </div>
   </header>
 
   @if (erro()) {

@@ -131,6 +131,14 @@ export const routes: Routes = [
         canActivate: [roleGuard],
       },
       {
+        path: 'semanarios/:id/imprimir',
+        title: 'Imprimir semanário',
+        loadComponent: () =>
+          import('./features/home/semanarios/imprimir-semanario').then((m) => m.ImprimirSemanario),
+        data: { roles: [Role.COORD, Role.ASSISTENTE, Role.OFICINEIRO] },
+        canActivate: [roleGuard],
+      },
+      {
         path: 'semanarios',
         title: 'Semanários',
         loadComponent: () => import('./features/home/semanarios/semanarios').then((m) => m.Semanarios),
@@ -155,6 +163,14 @@ export const routes: Routes = [
         path: 'pre-cadastros',
         title: 'Pré-cadastros',
         loadComponent: () => import('./features/home/pre-cadastros/pre-cadastros').then((m) => m.PreCadastros),
+        data: { roles: [Role.COORD, Role.ASSISTENTE] },
+        canActivate: [roleGuard],
+      },
+      {
+        path: 'pre-cadastros/imprimir',
+        title: 'Imprimir lista de inscrições',
+        loadComponent: () =>
+          import('./features/home/pre-cadastros/lista-inscricoes/lista-inscricoes').then((m) => m.ListaInscricoes),
         data: { roles: [Role.COORD, Role.ASSISTENTE] },
         canActivate: [roleGuard],
       },

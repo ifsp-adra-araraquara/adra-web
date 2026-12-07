@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { SemanarioRequestDTO } from '../shared/models/semanario/SemanarioRequestDTO';
 import { SemanarioResponseDTO } from '../shared/models/semanario/SemanarioResponseDTO';
 import { PaginaResponse } from '../shared/models/PaginaResponse';
+import { SemanaDoGrupoDTO } from '../shared/models/semanario/SemanaDoGrupo';
 
 export interface FiltrosSemanario {
   /** Segunda-feira da semana; null = todas as semanas. */
@@ -38,6 +39,16 @@ export class SemanarioService {
     if (filtros.oficinaId !== null) params = params.set('oficinaId', filtros.oficinaId);
     if (filtros.busca.trim()) params = params.set('busca', filtros.busca.trim());
     return firstValueFrom(this.http.get<PaginaResponse<SemanarioResponseDTO>>(this.api, { params }));
+  }
+
+  /** Modo "Por semana": cada grupo com o semanário de cada oficina (ou pendente). Só a coordenação. */
+  /** Um semanário (tela de impressão). */
+  buscar(semanarioId: number): Promise<SemanarioResponseDTO> {
+    return firstValueFrom(this.http.get<SemanarioResponseDTO>(`${this.api}/${semanarioId}`));
+  }
+
+  daSemana(segunda: string): Promise<SemanaDoGrupoDTO[]> {
+    return firstValueFrom(this.http.get<SemanaDoGrupoDTO[]>(`${this.api}/semana`, { params: { semana: segunda } }));
   }
 
   listarMeus(): Promise<SemanarioResponseDTO[]> {

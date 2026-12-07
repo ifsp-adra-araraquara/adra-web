@@ -5,18 +5,26 @@ export interface PeriodoMatriculaDTO {
   /** null = aberto até o Coordenador fechar. */
   fim: string | null;
   abertoHoje: boolean;
+  situacao: SituacaoPeriodoMatricula;
 }
+
+/** AGENDADO = ainda não começou; ENCERRADO = já passou do fim. */
+export type SituacaoPeriodoMatricula = 'AGENDADO' | 'ABERTO' | 'ENCERRADO';
 
 export interface PeriodoMatriculaRequestDTO {
   inicio: string;
   fim: string | null;
 }
 
-/** De que ano é a inscrição feita hoje pelo link público. */
+/** Se o link público recebe inscrições hoje e de que ano elas são. */
 export interface InscricaoAbertaDTO {
   ano: number;
-  /** false = sem período aberto: a inscrição vale para o ano corrente. */
+  /** false = link encerrado: o formulário não aparece e a API recusa o envio. */
   periodoAberto: boolean;
+  /** Último dia das inscrições (null = sem data para fechar). */
+  fim: string | null;
+  /** Com o link encerrado: início do próximo período já agendado. */
+  abreEm: string | null;
 }
 
 /** Um dado da ficha ao lado do que a família enviou na rematrícula. */

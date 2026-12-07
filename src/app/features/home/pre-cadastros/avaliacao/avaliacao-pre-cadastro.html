@@ -25,6 +25,9 @@
         </div>
       </div>
       <div class="page-header-acoes">
+        @if (emAvaliacao()) {
+          <app-correcao-inscricao [detalhe]="d" [rematricula]="rematricula()" (salvo)="aoCorrigir()" />
+        }
         <a class="btn btn-ghost link-ficha" [routerLink]="['/pre-cadastros', d.preCadastroId, 'ficha']">
           <app-icon name="file-text" [size]="16" /> Imprimir ficha
         </a>
@@ -65,12 +68,18 @@
         <span>
           <b>Pode ser rematrícula:</b> já existe o atendido {{ possivel.nomeCompleto }} com o mesmo nome e data de nascimento,
           @if (possivel.fichaSemCpf) {
-            mas a ficha está sem CPF. Se for a mesma pessoa, complete o CPF na ficha e abra esta inscrição de novo para
-            rematricular, sem criar outra ficha.
+            mas a ficha está sem CPF. Se for a mesma pessoa, use <b>É a mesma pessoa</b>: a ficha recebe o CPF desta
+            inscrição e você rematricula sem criar outra ficha.
           } @else {
-            com outro CPF. Confira se não é a mesma pessoa antes de aprovar.
+            com outro CPF. Se for a mesma pessoa, um dos CPFs está errado: corrija o desta inscrição em
+            <b>Corrigir dados da inscrição</b> ou o da ficha.
           }
-          <button type="button" class="link" (click)="abrirFichaDoAtendido(possivel.assistidoId)">Abrir ficha</button>
+          <span class="acoes-aviso">
+            @if (possivel.fichaSemCpf && d.cpf) {
+              <app-button variant="secondary" size="sm" (click)="confirmandoMesmaPessoa.set(true)">É a mesma pessoa</app-button>
+            }
+            <button type="button" class="link" (click)="abrirFichaDoAtendido(possivel.assistidoId)">Abrir ficha</button>
+          </span>
         </span>
       </div>
     }
@@ -93,6 +102,16 @@
           @if (d.assistidoId) {
             <button type="button" class="link" (click)="abrirFichaDoAtendido(d.assistidoId)">Abrir ficha do atendido</button>
           }
+          @if (previaDesfazer(); as previa) {
+            @if (previa.permitido) {
+              <span class="acoes-aviso">
+                <app-button variant="secondary" size="sm" (click)="confirmandoDesfazer.set(true)">Desfazer aprovação</app-button>
+                <span class="dica-aviso">Aprovou por engano? A inscrição volta para a lista de espera.</span>
+              </span>
+            } @else if (previa.impedimento) {
+              <span class="acoes-aviso dica-aviso">Não dá para desfazer a aprovação: {{ previa.impedimento }}</span>
+            }
+          }
         </span>
       </div>
     } @else if (d.status === 'DESCARTADO') {
@@ -101,6 +120,10 @@
         <span>
           Reprovado por {{ d.revisadoPorNome || 'equipe' }} em {{ d.revisadoEm | date: 'dd/MM/yyyy HH:mm' }}.
           <b>Motivo:</b> {{ d.motivoReprovacao }}
+          <span class="acoes-aviso">
+            <app-button variant="secondary" size="sm" (click)="confirmandoReconsiderar.set(true)">Reconsiderar</app-button>
+            <span class="dica-aviso">Reprovou por engano? A inscrição volta para a lista de espera.</span>
+          </span>
         </span>
       </div>
     }
@@ -309,5 +332,56 @@
   <ng-template #footer>
     <app-button variant="secondary" (click)="modalReprovar.set(false)">Cancelar</app-button>
     <app-button variant="danger" [loading]="salvando()" (click)="reprovar()">Reprovar</app-button>
+  </ng-template>
+</app-modal>
+
+<app-modal [(open)]="confirmandoMesmaPessoa" title="É a mesma pessoa?" size="sm" (closed)="erroMesmaPessoa.set(null)">
+  @if (detalhe()?.possivelMesmoAtendido; as possivel) {
+    <p class="dica">
+      A ficha de <b>{{ possivel.nomeCompleto }}</b> vai receber o CPF desta inscrição e a avaliação passa a ser de
+      rematrícula, com a comparação entre a ficha e o que a família enviou.
+    </p>
+  }
+  @if (erroMesmaPessoa()) {
+    <div class="notice notice-error" role="alert">{{ erroMesmaPessoa() }}</div>
+  }
+  <ng-template #footer>
+    <app-button variant="secondary" (click)="confirmandoMesmaPessoa.set(false)">Cancelar</app-button>
+    <app-button [loading]="vinculando()" (click)="vincularFicha()">Sim, usar esta ficha</app-button>
+  </ng-template>
+</app-modal>
+
+<app-modal [(open)]="confirmandoDesfazer" title="Desfazer aprovação" size="sm" (closed)="erroDesfazer.set(null)">
+  @if (previaDesfazer(); as previa) {
+    <p class="dica">
+      @if (previa.apagaFicha) {
+        A ficha de <b>{{ previa.nomeAtendido }}</b>, a matrícula de {{ detalhe()?.anoReferencia }} e os responsáveis
+        cadastrados junto (se não forem de outro atendido) saem do sistema.
+      } @else {
+        Sai só a matrícula de {{ detalhe()?.anoReferencia }} de <b>{{ previa.nomeAtendido }}</b>. A ficha continua como está,
+        inclusive o que foi atualizado na rematrícula.
+      }
+      Os documentos enviados pela família voltam para a inscrição, que fica na <b>lista de espera</b> para avaliar de novo.
+    </p>
+  }
+  @if (erroDesfazer()) {
+    <div class="notice notice-error" role="alert">{{ erroDesfazer() }}</div>
+  }
+  <ng-template #footer>
+    <app-button variant="secondary" (click)="confirmandoDesfazer.set(false)">Cancelar</app-button>
+    <app-button variant="danger" [loading]="desfazendo()" (click)="desfazerAprovacao()">Desfazer aprovação</app-button>
+  </ng-template>
+</app-modal>
+
+<app-modal [(open)]="confirmandoReconsiderar" title="Reconsiderar inscrição" size="sm" (closed)="erroReconsiderar.set(null)">
+  <p class="dica">
+    A inscrição volta para a <b>lista de espera</b>, na posição da data em que foi enviada, para avaliar de novo.
+  </p>
+  @if (erroReconsiderar()) {
+    <div class="notice notice-error" role="alert">{{ erroReconsiderar() }}</div>
+  }
+  <ng-template #footer>
+    <app-button variant="secondary" (click)="confirmandoReconsiderar.set(false)">Cancelar</app-button>
+    <app-button [loading]="desfazendo()" (click)="reconsiderar()">Voltar para a lista de espera</app-button>
   </ng-template>
 </app-modal>
