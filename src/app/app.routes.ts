@@ -131,6 +131,14 @@ export const routes: Routes = [
         canActivate: [roleGuard],
       },
       {
+        path: 'semanarios/:id/imprimir',
+        title: 'Imprimir semanário',
+        loadComponent: () =>
+          import('./features/home/semanarios/imprimir-semanario').then((m) => m.ImprimirSemanario),
+        data: { roles: [Role.COORD, Role.ASSISTENTE, Role.OFICINEIRO] },
+        canActivate: [roleGuard],
+      },
+      {
         path: 'semanarios',
         title: 'Semanários',
         loadComponent: () => import('./features/home/semanarios/semanarios').then((m) => m.Semanarios),

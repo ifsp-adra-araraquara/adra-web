@@ -42,6 +42,11 @@ export class SemanarioService {
   }
 
   /** Modo "Por semana": cada grupo com o semanário de cada oficina (ou pendente). Só a coordenação. */
+  /** Um semanário (tela de impressão). */
+  buscar(semanarioId: number): Promise<SemanarioResponseDTO> {
+    return firstValueFrom(this.http.get<SemanarioResponseDTO>(`${this.api}/${semanarioId}`));
+  }
+
   daSemana(segunda: string): Promise<SemanaDoGrupoDTO[]> {
     return firstValueFrom(this.http.get<SemanaDoGrupoDTO[]>(`${this.api}/semana`, { params: { semana: segunda } }));
   }

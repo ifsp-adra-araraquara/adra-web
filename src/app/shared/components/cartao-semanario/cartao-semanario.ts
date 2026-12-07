@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CategoriaArquivo } from '../../enum/CategoriaArquivo';
 import { EntidadeArquivo } from '../../enum/EntidadeArquivo';
 import { SemanarioResponseDTO } from '../../models/semanario/SemanarioResponseDTO';
 import { rotuloSemana } from '../../utils/semana.util';
 import { ListaDocumentos } from '../lista-documentos/lista-documentos';
+import { Icon } from '../icon/icon';
 
 /**
  * Um semanário: semana, grupo, conteúdos, estratégias, recursos e o material para impressão.
@@ -11,7 +13,7 @@ import { ListaDocumentos } from '../lista-documentos/lista-documentos';
  */
 @Component({
   selector: 'app-cartao-semanario',
-  imports: [ListaDocumentos],
+  imports: [ListaDocumentos, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="cartao">
@@ -48,7 +50,14 @@ import { ListaDocumentos } from '../lista-documentos/lista-documentos';
         </section>
       </div>
 
-      <p class="muted enviado">Enviado por {{ semanario().nomeEnviadoPor }}</p>
+      <footer class="rodape">
+        <p class="muted enviado">Enviado por {{ semanario().nomeEnviadoPor }}</p>
+        @if (imprimivel()) {
+          <a class="btn btn-ghost btn-sm" [routerLink]="['/semanarios', semanario().semanarioId, 'imprimir']">
+            <app-icon name="file-text" [size]="16" /> Imprimir
+          </a>
+        }
+      </footer>
     </article>
   `,
   styles: `
@@ -58,11 +67,14 @@ import { ListaDocumentos } from '../lista-documentos/lista-documentos';
     .campos section { min-width: 0; }
     .rotulo { font-size: 12px; font-weight: 600; margin: 0 0 4px; color: var(--rotulo); }
     .texto { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-    .enviado { font-size: 12px; margin: 14px 0 0; }
+    .rodape { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 14px; }
+    .enviado { font-size: 12px; margin: 0; }
   `,
 })
 export class CartaoSemanario {
   semanario = input.required<SemanarioResponseDTO>();
+  /** Link para a folha de impressão (modelo "SEMANÁRIO – ADRA"). */
+  imprimivel = input(true);
 
   protected readonly EntidadeArquivo = EntidadeArquivo;
   protected readonly CategoriaArquivo = CategoriaArquivo;
