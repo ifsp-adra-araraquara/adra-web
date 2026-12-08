@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { Router } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -38,6 +39,8 @@ export class Responsaveis implements OnInit {
   private responsavelService = inject(ResponsavelService);
   private router = inject(Router);
   private auth = inject(AuthService);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => this.carregar());
 
   readonly podeEditar = computed(() => {
     const perfil = this.auth.currentProfile();
@@ -143,7 +146,7 @@ export class Responsaveis implements OnInit {
 
   carregar(): void {
     this.carregando.set(true);
-    this.responsavelService.listar().subscribe({
+    this.responsavelService.listar(this.anoTrabalho.paramAno()).subscribe({
       next: (lista) => {
         this.responsaveis.set(lista);
         this.carregando.set(false);

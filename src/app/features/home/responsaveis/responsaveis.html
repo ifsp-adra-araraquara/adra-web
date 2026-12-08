@@ -1,8 +1,14 @@
 <div>
   <header class="page-header">
     <div class="page-header-texto">
-      <h1>Responsáveis</h1>
-      <p class="page-intro">Pais, mães e demais responsáveis vinculados aos atendidos.</p>
+      <h1>Responsáveis @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</h1>
+      <p class="page-intro">
+        @if (anoTrabalho.foraDoPadrao()) {
+          Responsáveis dos atendidos matriculados em {{ anoTrabalho.ano() }}, com a contagem daquele ano.
+        } @else {
+          Pais, mães e demais responsáveis vinculados aos atendidos.
+        }
+      </p>
     </div>
     @if (podeEditar()) {
       <div class="page-header-acoes">

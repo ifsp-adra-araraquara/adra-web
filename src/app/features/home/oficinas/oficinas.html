@@ -1,8 +1,11 @@
 <section class="page" id="page-oficinas">
   <header class="page-header">
     <div class="page-header-texto">
-      <h1>Oficinas</h1>
-      <p class="page-intro">Cada oficina identifica o tipo de atividade oferecida e quem é o oficineiro responsável.</p>
+      <h1>Oficinas @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</h1>
+      <p class="page-intro">
+        Cada oficina identifica o tipo de atividade oferecida e quem é o oficineiro responsável.
+        @if (anoTrabalho.foraDoPadrao()) { As vagas ocupadas são as de {{ anoTrabalho.ano() }}. }
+      </p>
     </div>
 
     <div class="page-header-acoes">
