@@ -16,12 +16,12 @@ import { Badge } from '../../../shared/components/badge/badge';
 import { Icon } from '../../../shared/components/icon/icon';
 import { Input } from '../../../shared/components/input/input';
 import { SeletorMultiplo } from '../../../shared/components/seletor-multiplo/seletor-multiplo';
-import { Select, SelectOption } from '../../../shared/components/select/select';
+import { SelectOption } from '../../../shared/components/select/select';
 import { Table, TableColumn } from '../../../shared/components/table/table';
 import { LinkInscricao } from './link-inscricao';
 import { PeriodoMatricula } from './periodo-matricula';
 import { EncerramentoAno } from './encerramento-ano';
-import { anoPadraoDaLista, anosDaLista } from './periodo-matricula.util';
+import { anoPadraoDaLista } from './periodo-matricula.util';
 import { formatarMoeda, formatarTelefone } from '../../../shared/utils/mascara.util';
 import { mensagemErro } from '../../../shared/utils/erro-http.util';
 
@@ -114,13 +114,13 @@ export function haQuantoTempo(criadoEm: string, agora: Date): string {
 /** Inscrições enviadas pelo link público, para a Coordenação e a Assistente Social avaliarem. */
 @Component({
   selector: 'app-pre-cadastros',
-  imports: [DatePipe, FormsModule, RouterLink, Badge, Icon, Input, LinkInscricao, PeriodoMatricula, EncerramentoAno, Select, SeletorMultiplo, Table],
+  imports: [DatePipe, FormsModule, RouterLink, Badge, Icon, Input, LinkInscricao, PeriodoMatricula, EncerramentoAno, SeletorMultiplo, Table],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page" aria-labelledby="pc-lista-titulo">
       <header class="page-header">
         <div class="page-header-texto">
-          <h1 id="pc-lista-titulo">Pré-cadastros</h1>
+          <h1 id="pc-lista-titulo">Pré-cadastros <span class="ano-titulo">{{ ano() }}</span></h1>
           <p class="page-intro">Inscrições enviadas pelas famílias pelo link público.</p>
         </div>
         <div class="page-header-acoes">
@@ -159,10 +159,6 @@ export function haQuantoTempo(criadoEm: string, agora: Date): string {
       </div>
 
       <div class="toolbar filtros">
-        <div class="filtros-ano">
-          <label class="sr-only" for="pc-ano">Ano da inscrição</label>
-          <app-select id="pc-ano" [options]="opcoesAno()" [ngModel]="ano()" (ngModelChange)="alterarAno($event)" />
-        </div>
         <div class="filtros-busca" #campoBusca>
           <app-input label="Buscar por nome" [hideLabel]="true" placeholder="Buscar por nome" [ngModel]="busca()" (ngModelChange)="busca.set($event)" />
         </div>
@@ -338,13 +334,6 @@ export class PreCadastros implements OnInit {
   protected readonly periodos = signal<PeriodoMatriculaDTO[]>([]);
   protected readonly encerramentoPendente = signal<EncerramentoPreviaDTO | null>(null);
   protected readonly avisoEncerramento = signal<string | null>(null);
-  protected readonly opcoesAno = computed<SelectOption<number | null>[]>(() => [
-    ...anosDaLista(this.periodos(), this.anoDaInscricao(), this.anoCorrente, this.anoTrabalho.ano()).map((ano) => ({
-      value: ano,
-      label: `Inscrições ${ano}`,
-    })),
-    { value: null, label: 'Todos os anos' },
-  ]);
   protected readonly status = signal<StatusPreCadastro>('PENDENTE');
   protected readonly busca = signal('');
   protected readonly rendaAte = signal<number | null>(null);
@@ -411,24 +400,27 @@ export class PreCadastros implements OnInit {
     this.iniciar();
   }
 
-  protected alterarAno(ano: number | null): void {
-    this.ano.set(ano);
-    this.atualizarUrl();
-    this.carregar();
-  }
-
   /** Abriu, ajustou ou encerrou o período: a lista mostra as inscrições do ano dele. */
   protected async aoSalvarPeriodo(): Promise<void> {
     await this.carregarPeriodos();
-    this.ano.set(this.anoPadrao());
-    this.atualizarUrl();
-    this.carregar();
+    await this.anoTrabalho.carregar();
+    this.irParaOAno(this.anoPadrao());
   }
 
   protected async aoEncerrarAno(ano: number): Promise<void> {
     this.avisoEncerramento.set(`${ano} encerrado. Quem não renovou foi desligado em 31/12/${ano}.`);
     await this.carregarPeriodos();
-    this.ano.set(this.anoPadrao());
+    await this.anoTrabalho.carregar();
+    this.irParaOAno(this.anoPadrao());
+  }
+
+  /** Muda o ano do topo (a lista acompanha); se já é o ano do topo, só recarrega. */
+  private irParaOAno(ano: number): void {
+    if (this.anoTrabalho.anos().some((a) => a.ano === ano) && ano !== this.anoTrabalho.ano()) {
+      this.anoTrabalho.escolher(ano);
+      return;
+    }
+    this.ano.set(this.anoTrabalho.ano());
     this.atualizarUrl();
     this.carregar();
   }
@@ -437,14 +429,13 @@ export class PreCadastros implements OnInit {
   private async iniciar(): Promise<void> {
     const anoNaUrl = this.route.snapshot.queryParamMap.get('ano');
     await this.carregarPeriodos();
-    if (anoNaUrl === 'todos') {
-      this.ano.set(null);
-    } else if (anoNaUrl && Number.isInteger(Number(anoNaUrl))) {
-      this.ano.set(Number(anoNaUrl));
-    } else {
-      // Outro ano escolhido no topo: abre nele; senão, no ano das inscrições.
-      this.ano.set(this.anoTrabalho.foraDoPadrao() ? this.anoTrabalho.ano() : this.anoPadrao());
+    // Cada ano separado: a lista é sempre a das inscrições do ano escolhido no topo. Um link com
+    // ?ano= (ex.: aviso de inscrição nova para o ano seguinte) troca o ano do topo para ele.
+    const anoPedido = anoNaUrl === 'inscricao' ? this.anoDaInscricao() : Number(anoNaUrl);
+    if (anoNaUrl && Number.isInteger(anoPedido) && this.anoTrabalho.anos().some((a) => a.ano === anoPedido)) {
+      this.anoTrabalho.escolher(anoPedido);
     }
+    this.ano.set(this.anoTrabalho.ano());
     this.carregar();
   }
 

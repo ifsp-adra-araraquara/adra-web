@@ -24,7 +24,7 @@
       </label>
 
       <div class="mes" role="group" aria-label="Mês">
-        <button type="button" class="mes-btn" aria-label="Mês anterior" (click)="mudarMes(-1)">
+        <button type="button" class="mes-btn" aria-label="Mês anterior" [disabled]="ehPrimeiroMes()" (click)="mudarMes(-1)">
           <app-icon name="chevron-left" [size]="16" />
         </button>
         <span class="mes-rotulo" aria-live="polite">{{ tituloMes() }}</span>
@@ -59,7 +59,7 @@
         <app-painel-previa class="bloco" />
       } @else {
 
-      <app-painel-tendencia class="tendencia" [pontos]="mensal()?.tendencia ?? null" />
+      <app-painel-tendencia class="tendencia" [pontos]="tendenciaDoAno()" />
       <app-painel-turmas class="turmas" [dados]="mensal()?.turmas ?? null" [mes]="mes()" [filtrado]="oficinaId() != null" />
 
       <!-- Faixa etária -->
@@ -107,7 +107,9 @@
     <!-- ======================= Coluna lateral: hoje ======================= -->
     <div class="lateral">
 
-      <app-painel-atencao class="atencao" [hoje]="hoje()" [erro]="erroHoje()" />
+      @if (!outroAno()) {
+        <app-painel-atencao class="atencao" [hoje]="hoje()" [erro]="erroHoje()" />
+      }
 
       @if (!previa()) {
       <!-- Disciplina do mês -->
@@ -116,8 +118,8 @@
           <div>
             <h2 id="disciplina-titulo">Disciplina no mês</h2>
             @if (disciplina(); as d) {
-              <p class="bloco-sub">{{ d.total }} {{ d.total === 1 ? 'registro' : 'registros' }} ·
-                <span [class]="'texto-' + d.variacao.tom">{{ d.variacao.seta }} {{ d.variacao.texto }}</span></p>
+              <p class="bloco-sub">{{ d.total }} {{ d.total === 1 ? 'registro' : 'registros' }}
+                @if (d.variacao; as v) { · <span [class]="'texto-' + v.tom">{{ v.seta }} {{ v.texto }}</span> }</p>
             }
           </div>
         </header>
@@ -142,6 +144,7 @@
       </section>
       }
 
+      @if (!outroAno()) {
       <!-- Esta semana -->
       @if (hoje(); as h) {
         @if (h.aniversariantes.length > 0) {
@@ -185,6 +188,7 @@
           <div class="esq esq-lista" aria-hidden="true"></div>
         }
       </section>
+      }
     </div>
   </div>
 </section>

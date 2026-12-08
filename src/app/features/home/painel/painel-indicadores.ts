@@ -33,13 +33,15 @@ export class PainelIndicadores {
     const f = m.frequencia;
     const d = m.disciplina;
     const totalDisciplina = d.ocorrencias + d.advertencias + d.suspensoes + d.uniforme;
+    // Janeiro não se compara com dezembro: cada ano fica separado.
+    const comparaMesAnterior = !m.mes.endsWith('-01');
     return [
       {
         icone: 'users',
         cor: 'verde',
         valor: String(m.assistidos.ativos),
         rotulo: 'Atendidos ativos',
-        tendencia: tendencia(m.assistidos.ativos - m.assistidos.ativosMesAnterior, ' este mês', true),
+        tendencia: comparaMesAnterior ? tendencia(m.assistidos.ativos - m.assistidos.ativosMesAnterior, ' este mês', true) : null,
       },
       {
         icone: 'book-open',
@@ -57,7 +59,7 @@ export class PainelIndicadores {
         valor: f.percentual != null ? `${f.percentual}%` : '—',
         rotulo: 'Frequência média',
         tendencia:
-          f.percentual != null && f.percentualMesAnterior != null
+          comparaMesAnterior && f.percentual != null && f.percentualMesAnterior != null
             ? tendencia(f.percentual - f.percentualMesAnterior, ' p.p. vs. mês ant.', true)
             : f.percentual == null
               ? { texto: 'sem chamada lançada', tom: 'neutro', seta: '' }
@@ -70,7 +72,7 @@ export class PainelIndicadores {
         // contar só o nível "ocorrência" escondia advertências lançadas direto.
         valor: String(totalDisciplina),
         rotulo: 'Registros disciplinares no mês',
-        tendencia: tendencia(totalDisciplina - m.disciplina.totalMesAnterior, ' vs. mês ant.', false),
+        tendencia: comparaMesAnterior ? tendencia(totalDisciplina - m.disciplina.totalMesAnterior, ' vs. mês ant.', false) : null,
       },
     ];
   });

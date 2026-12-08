@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AnoTrabalhoService } from './ano-trabalho.service';
 import { ResponsavelRequestDTO } from '../shared/models/responsavel/ResponsavelRequestDTO';
 import { ResponsavelResponseDTO } from '../shared/models/responsavel/ResponsavelResponseDTO';
 import { AssistidoVinculadoDTO } from '../shared/models/responsavel/AssistidoVinculadoDTO';
@@ -9,6 +10,7 @@ import { AssistidoVinculadoDTO } from '../shared/models/responsavel/AssistidoVin
 @Injectable({ providedIn: 'root' })
 export class ResponsavelService {
   private http = inject(HttpClient);
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
   private readonly baseUrl = `${environment.apiUrl}/api/responsaveis`;
 
   cadastrar(dto: ResponsavelRequestDTO): Observable<ResponsavelResponseDTO> {
@@ -26,7 +28,8 @@ export class ResponsavelService {
 
   /** Assistidos vinculados — pedido só quando a ficha do responsável é aberta. */
   listarAssistidos(id: number): Observable<AssistidoVinculadoDTO[]> {
-    return this.http.get<AssistidoVinculadoDTO[]>(`${this.baseUrl}/${id}/assistidos`);
+    // Em outro ano de trabalho, só os atendidos matriculados naquele ano.
+    return this.http.get<AssistidoVinculadoDTO[]>(`${this.baseUrl}/${id}/assistidos`, { params: this.anoTrabalho.paramAno() });
   }
 
   buscarPorId(id: number): Observable<ResponsavelResponseDTO> {

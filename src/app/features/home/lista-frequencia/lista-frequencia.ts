@@ -40,7 +40,7 @@ const TODOS = 0;
         }
         <div class="campo">
           <label for="lf-mes">Mês</label>
-          <input id="lf-mes" class="input" type="month" [max]="mesMaximo()" [ngModel]="mes()" (ngModelChange)="trocarMes($event)" />
+          <input id="lf-mes" class="input" type="month" [min]="anoTrabalho.ano() + '-01'" [max]="mesMaximo()" [ngModel]="mes()" (ngModelChange)="trocarMes($event)" />
         </div>
       </div>
       <p class="dica">
@@ -157,15 +157,18 @@ export class ListaFrequenciaPagina implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   /** Sem mês na URL, abre no mês do ano de trabalho (o atual, no ano em curso). */
-  private readonly anoTrabalho = inject(AnoTrabalhoService);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
 
   protected readonly mesAtual = hojeISO().slice(0, 7);
   protected readonly turmaId = signal<number | null>(null);
   protected readonly mes = signal(this.anoTrabalho.mesPadrao(this.mesAtual));
   /** Até o mês atual; num ano de trabalho que ainda não começou, até o fim dele (listas em branco para imprimir). */
   protected readonly mesMaximo = computed(() => {
-    const periodo = this.anoTrabalho.ano() > Number(this.mesAtual.slice(0, 4)) ? this.anoTrabalho.periodoForaDoAnoCorrente() : null;
-    return periodo ? periodo.fim.slice(0, 7) : this.mesAtual;
+    const ano = this.anoTrabalho.ano();
+    const atual = Number(this.mesAtual.slice(0, 4));
+    if (ano < atual) return `${ano}-12`;
+    if (ano > atual) return this.anoTrabalho.periodoForaDoAnoCorrente()?.fim.slice(0, 7) ?? `${ano}-12`;
+    return this.mesAtual;
   });
   protected readonly turmas = signal<TurmaResponseDTO[]>([]);
   protected readonly listas = signal<ListaFrequencia[]>([]);

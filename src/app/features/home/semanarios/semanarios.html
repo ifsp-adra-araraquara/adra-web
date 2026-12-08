@@ -35,7 +35,7 @@
     </div>
 
     @if (modo() === 'semana') {
-      <app-navegador-semana [semana]="semana()" (semanaChange)="mudarSemana($event)" />
+      <app-navegador-semana [semana]="semana()" [ano]="anoTrabalho.podeTrocar() ? anoTrabalho.ano() : null" (semanaChange)="mudarSemana($event)" />
     }
   </div>
 

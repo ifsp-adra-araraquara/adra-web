@@ -35,7 +35,7 @@ describe('Notificacoes', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { ehAdministrador: signal(administrador) } },
+        { provide: AuthService, useValue: { ehAdministrador: signal(administrador), currentProfile: signal(null) } },
       ],
     }).compileComponents();
 

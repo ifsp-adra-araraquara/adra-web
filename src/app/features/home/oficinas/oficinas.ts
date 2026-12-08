@@ -452,7 +452,10 @@ export class Oficinas implements OnInit {
     this.mostrarSemanarios.set(true);
     this.carregandoSemanarios.set(true);
     try {
-      this.semanarios.set(await this.semanarioService.listarPorOficina(oficina.oficinaId));
+      const lista = await this.semanarioService.listarPorOficina(oficina.oficinaId);
+      // Em outro ano de trabalho, só as semanas daquele ano.
+      const ano = String(this.anoTrabalho.ano());
+      this.semanarios.set(this.anoTrabalho.foraDoPadrao() ? lista.filter((s) => s.semanaInicio.startsWith(ano)) : lista);
     } catch {
       this.erroSemanarios.set('Não foi possível carregar os semanários.');
     } finally {

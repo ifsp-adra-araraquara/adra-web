@@ -15,17 +15,17 @@ import { somarDias } from '../navegador-data/navegador-data';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="nav-semana" role="group" [attr.aria-label]="label()">
-      <button type="button" class="nav-semana__seta" aria-label="Semana anterior" title="Semana anterior" (click)="mover(-7)">
+      <button type="button" class="nav-semana__seta" aria-label="Semana anterior" title="Semana anterior" [disabled]="!pode(-7)" (click)="mover(-7)">
         <app-icon name="chevron-left" />
       </button>
       <span class="nav-semana__rotulo" aria-live="polite">
         {{ rotulo() }}
         @if (ehEstaSemana()) { <small>esta semana</small> }
       </span>
-      <button type="button" class="nav-semana__seta" aria-label="Próxima semana" title="Próxima semana" (click)="mover(7)">
+      <button type="button" class="nav-semana__seta" aria-label="Próxima semana" title="Próxima semana" [disabled]="!pode(7)" (click)="mover(7)">
         <app-icon name="chevron-right" />
       </button>
-      @if (!ehEstaSemana()) {
+      @if (!ehEstaSemana() && dentroDoAno(estaSemana)) {
         <button type="button" class="nav-semana__hoje" (click)="semana.set(estaSemana)">Esta semana</button>
       }
     </div>
@@ -63,7 +63,21 @@ export class NavegadorSemana {
   protected readonly rotulo = computed(() => rotuloSemana(this.semana()));
   protected readonly ehEstaSemana = computed(() => this.semana() === this.estaSemana);
 
+  /** Ano a que a navegação fica presa (só semanas que tenham dias dele); null = livre. */
+  readonly ano = input<number | null>(null);
+
+  protected pode(dias: number): boolean {
+    return this.dentroDoAno(somarDias(this.semana(), dias));
+  }
+
+  protected dentroDoAno(segunda: string): boolean {
+    const ano = this.ano();
+    if (ano == null) return true;
+    return Number(segunda.slice(0, 4)) <= ano && Number(somarDias(segunda, 6).slice(0, 4)) >= ano;
+  }
+
   protected mover(dias: number): void {
+    if (!this.pode(dias)) return;
     this.semana.set(somarDias(this.semana(), dias));
   }
 }
