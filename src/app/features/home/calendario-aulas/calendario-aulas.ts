@@ -83,6 +83,20 @@ export class CalendarioAulas implements OnInit {
     ...TIPO_EXCECAO_INFO[tipo],
   }));
 
+  /**
+   * Em outro ano de trabalho, o calendário abre naquele ano: no início do ano letivo de um ano que
+   * ainda não começou, no fim de um que já passou. No ano em curso, hoje.
+   */
+  private dataPadraoDoAno(): string | undefined {
+    const periodo = this.anoTrabalho.periodoForaDoAnoCorrente();
+    if (!periodo) return undefined;
+    return this.anoTrabalho.ano() > new Date().getFullYear() ? periodo.inicio : periodo.fim;
+  }
+  private readonly dataInicialDoAno = this.dataPadraoDoAno();
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() =>
+    this.calendarioRef?.getApi().gotoDate(this.dataPadraoDoAno() ?? new Date()),
+  );
+
   readonly dataInicioFiltro = signal<string>('');
   readonly dataFimFiltro = signal<string>('');
   private readonly isWide = inject(DOCUMENT).defaultView?.matchMedia?.('(min-width: 768px)')?.matches ?? true;
@@ -91,6 +105,7 @@ export class CalendarioAulas implements OnInit {
   readonly calendarOptions = computed<CalendarOptions>(() => ({
     plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
     initialView: this.visualizacao(),
+    initialDate: this.dataInicialDoAno,
     locale: 'pt-br',
     headerToolbar: { left: 'prev,next title', center: '', right: 'today' },
     buttonText: { today: 'Hoje' },

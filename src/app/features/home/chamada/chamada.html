@@ -1,7 +1,7 @@
 <section class="chamada-page" aria-labelledby="chamada-titulo">
   <header class="page-header">
     <div class="page-header-texto">
-      <h1 id="chamada-titulo">Chamada</h1>
+      <h1 id="chamada-titulo">Chamada @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</h1>
       <p class="page-intro">Toque em um grupo para fazer ou conferir a chamada do dia.</p>
     </div>
     @if (ehCoordenador()) {
@@ -12,7 +12,16 @@
     }
   </header>
 
-  @if (ehCoordenador()) {
+  @if (inicioAnoFuturo(); as inicio) {
+    <div class="notice notice-info" role="status">
+      <app-icon name="calendar" />
+      <span>
+        As chamadas de {{ anoFuturo() }} começam em {{ dataBr(inicio) }}, no início do ano letivo. Para fazer ou conferir
+        as chamadas de agora, troque o ano no topo para {{ anoCorrente }}.
+      </span>
+    </div>
+  } @else {
+  @if (ehCoordenador() && !anoPassado()) {
     <div class="tabs" role="tablist" aria-label="Chamadas">
       <button type="button" class="tab" role="tab" [class.active]="aba() === 'dia'"
               [attr.aria-selected]="aba() === 'dia'" (click)="aba.set('dia')">
@@ -101,5 +110,6 @@
         }
       </ul>
     }
+  }
   }
 </section>

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AnoTrabalhoService } from './ano-trabalho.service';
 import { StatusPresenca } from '../shared/enum/StatusPresenca';
 import { FrequenciaDiaDTO } from '../shared/models/presenca/FrequenciaDiaDTO';
 import { GradeMensalTurmaDTO } from '../shared/models/presenca/GradeMensalTurmaDTO';
@@ -17,6 +18,7 @@ import { LinhaChamada } from '../shared/utils/chamada.util';
 @Injectable({ providedIn: 'root' })
 export class ChamadaService {
   private readonly http = inject(HttpClient);
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
   private readonly api = environment.apiUrl;
 
   /** FT-12: grupos com chamada no dia (`data` em yyyy-MM-dd). */
@@ -56,7 +58,10 @@ export class ChamadaService {
   /** Histórico de frequência completo de um assistido — aba "Chamadas" do cadastro. */
   async carregarFrequencia(assistidoId: number): Promise<FrequenciaDiaDTO[]> {
     return firstValueFrom(
-      this.http.get<FrequenciaDiaDTO[]>(`${this.api}/api/chamadas/assistido/${assistidoId}/frequencia`),
+      // No ano de trabalho que não é o corrente, só as chamadas daquele ano.
+      this.http.get<FrequenciaDiaDTO[]>(`${this.api}/api/chamadas/assistido/${assistidoId}/frequencia`, {
+        params: this.anoTrabalho.paramAno(),
+      }),
     );
   }
 

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { DisciplinarService } from '../../../core/disciplinar.service';
 import { Role } from '../../../shared/enum/role.enum';
 import { NIVEIS_DISCIPLINARES, NivelDisciplinar, ORDEM_NIVEIS } from '../../../shared/enum/NivelDisciplinar';
@@ -52,6 +53,8 @@ export class Disciplinar implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly disciplinarService = inject(DisciplinarService);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => this.recarregar());
   private readonly destroyRef = inject(DestroyRef);
 
   readonly NIVEIS = NIVEIS_DISCIPLINARES;

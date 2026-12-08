@@ -68,6 +68,27 @@ export class AnoTrabalhoService {
     return this.anos().find((a) => a.ano === ano);
   }
 
+  /**
+   * Período do ano de trabalho para telas por data (relatórios, frequência, calendário): o ano
+   * letivo configurado, ou o ano inteiro. null no ano em curso (a tela segue com "hoje").
+   */
+  periodoForaDoAnoCorrente(): { inicio: string; fim: string } | null {
+    const ano = this.ano();
+    if (ano === new Date().getFullYear()) return null;
+    const periodo = this.periodoDe(ano);
+    return periodo ? { inicio: periodo.inicio, fim: periodo.fim } : { inicio: `${ano}-01-01`, fim: `${ano}-12-31` };
+  }
+
+  /**
+   * Mês (AAAA-MM) em que telas mensais abrem: {@code mesAtual} no ano em curso; o último mês do
+   * ano letivo num ano que já passou; o primeiro num ano que ainda não começou.
+   */
+  mesPadrao(mesAtual: string): string {
+    const periodo = this.periodoForaDoAnoCorrente();
+    if (!periodo) return mesAtual;
+    return (this.ano() < new Date().getFullYear() ? periodo.fim : periodo.inicio).slice(0, 7);
+  }
+
   /** Acrescenta {@code ano} só para quem troca o ano (para os demais a API ignora mesmo). */
   paramAno(params: HttpParams = new HttpParams()): HttpParams {
     return this.podeTrocar() ? params.set('ano', this.ano()) : params;

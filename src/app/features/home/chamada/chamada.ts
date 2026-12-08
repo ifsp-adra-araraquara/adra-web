@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
 import { ChamadaService } from '../../../core/chamada.service';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { Role } from '../../../shared/enum/role.enum';
 import { StatusChamada } from '../../../shared/enum/StatusChamada';
 import { ChamadasDoDiaDTO, GrupoDoDiaDTO, StatusChamadaDiaDTO } from '../../../shared/models/chamada/ChamadaGrupo';
@@ -37,6 +38,22 @@ export class Chamada implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  protected readonly anoCorrente = Number(hojeISO().slice(0, 4));
+  /** Ano de trabalho que ainda não começou: não há chamada para fazer, só o aviso de quando começa. */
+  readonly anoFuturo = computed(() => (this.anoTrabalho.ano() > this.anoCorrente ? this.anoTrabalho.ano() : null));
+  readonly inicioAnoFuturo = computed(() => {
+    const ano = this.anoFuturo();
+    return ano == null ? null : (this.anoTrabalho.periodoDe(ano)?.inicio ?? `${ano}-01-01`);
+  });
+  /** Ano que já passou: a chamada abre no último dia daquele ano letivo, para consulta. */
+  readonly anoPassado = computed(() => this.anoTrabalho.ano() < this.anoCorrente);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    this.aba.set('dia');
+    this.dataSelecionada.set(this.diaPadraoDoAno());
+    if (this.anoFuturo() == null) this.carregarDia();
+  });
+
   readonly hojeISO = hojeISO;
   readonly dataBr = dataBr;
   readonly StatusChamada = StatusChamada;
@@ -64,11 +81,11 @@ export class Chamada implements OnInit {
 
   ngOnInit(): void {
     const data = this.route.snapshot.queryParamMap.get('data');
-    if (data) this.dataSelecionada.set(data);
+    this.dataSelecionada.set(data ?? this.diaPadraoDoAno());
     // Painel do Coordenador: "Ver as pendentes" abre direto na aba.
     if (this.ehCoordenador() && this.route.snapshot.queryParamMap.get('aba') === 'pendentes') this.aba.set('pendentes');
 
-    this.carregarDia();
+    if (this.anoFuturo() == null) this.carregarDia();
     if (this.ehCoordenador()) this.carregarPendentes();
   }
 
@@ -88,7 +105,7 @@ export class Chamada implements OnInit {
 
   /** Lista de frequência do mês para imprimir: abre com todos os grupos, um por página. */
   irParaListasFrequencia(): void {
-    this.router.navigate(['/chamada/turma', 'todos', 'lista'], { queryParams: { mes: hojeISO().slice(0, 7) } });
+    this.router.navigate(['/chamada/turma', 'todos', 'lista'], { queryParams: { mes: this.anoTrabalho.mesPadrao(hojeISO().slice(0, 7)) } });
   }
 
   irParaStatusChamadas(): void {
@@ -100,6 +117,13 @@ export class Chamada implements OnInit {
     if (!grupo.lancadaPorNome) return '';
     const hora = grupo.lancadaEm ? ` às ${grupo.lancadaEm.slice(11, 16)}` : '';
     return `${grupo.lancadaPorNome}${hora}`;
+  }
+
+  /** Hoje no ano em curso; o fim do ano letivo num ano que já passou. */
+  private diaPadraoDoAno(): string {
+    if (!this.anoPassado()) return hojeISO();
+    const ano = this.anoTrabalho.ano();
+    return this.anoTrabalho.periodoDe(ano)?.fim ?? `${ano}-12-31`;
   }
 
   private async carregarPendentes(): Promise<void> {

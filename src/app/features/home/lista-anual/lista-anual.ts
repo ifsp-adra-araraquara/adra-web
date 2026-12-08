@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -140,6 +141,12 @@ export class ListaAnual implements OnInit {
   protected readonly dataBr = dataBr;
   protected readonly frequencia = frequencia;
 
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    const ano = this.anoTrabalho.ano();
+    if (this.anos().includes(ano)) this.trocarAno(ano);
+  });
+
   protected readonly anos = signal<number[]>([]);
   protected readonly ano = signal<number | null>(null);
   protected readonly lista = signal<ListaAnualDTO | null>(null);
@@ -156,8 +163,9 @@ export class ListaAnual implements OnInit {
       const anos = await this.service.anos();
       this.anos.set(anos);
       const pedido = Number(this.route.snapshot.queryParamMap.get('ano'));
-      const anoCorrente = new Date().getFullYear();
-      const inicial = anos.includes(pedido) ? pedido : anos.includes(anoCorrente) ? anoCorrente : (anos[0] ?? null);
+      // Sem ano na URL, abre no ano de trabalho do topo (o ano em curso para quem não troca).
+      const anoDeTrabalho = this.anoTrabalho.ano();
+      const inicial = anos.includes(pedido) ? pedido : anos.includes(anoDeTrabalho) ? anoDeTrabalho : (anos[0] ?? null);
       if (inicial != null) {
         await this.carregar(inicial);
       }
