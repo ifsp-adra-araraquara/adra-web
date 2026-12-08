@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -42,8 +43,16 @@ export class Notificacoes {
   readonly pendencias = computed(() => this.avisoService.avisos().length);
   readonly novas = this.notificacaoService.novas;
   readonly naoLidas = this.notificacaoService.naoLidas;
-  readonly total = computed(() => this.avisoService.naoVistos().length + this.naoLidas());
+  /**
+   * Avisos e notificações são de agora (do ano em curso). Com outro ano escolhido no topo, o sino
+   * não mistura: fica sem contador e explica como voltar.
+   */
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
+  protected readonly anoCorrente = new Date().getFullYear();
+  readonly outroAno = computed(() => this.anoTrabalho.ano() !== this.anoCorrente);
+  readonly total = computed(() => (this.outroAno() ? 0 : this.avisoService.naoVistos().length + this.naoLidas()));
   readonly rotulo = computed(() => {
+    if (this.outroAno()) return `Notificações do ano em curso (${this.anoCorrente})`;
     const partes = [`${this.pendencias()} para resolver`];
     if (this.total() > 0) partes.push(`${this.total()} ${this.total() === 1 ? 'nova' : 'novas'}`);
     return `Notificações: ${partes.join(', ')}`;

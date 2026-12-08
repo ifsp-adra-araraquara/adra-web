@@ -241,6 +241,7 @@ export class Assistidos implements OnInit {
   private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
     if (this.abaAtiva() === 'proximo') this.abaAtiva.set('todos');
     this.recarregarRecorte();
+    if (this.podeEditarCadastro()) this.carregarPedidosDesligamento();
   });
 
   ngOnInit(): void {
@@ -541,7 +542,12 @@ export class Assistidos implements OnInit {
 
   async carregarPedidosDesligamento(): Promise<void> {
     try {
-      this.pedidosDesligamento.set(await this.desligamentoService.listar());
+      // Em outro ano de trabalho, só os pedidos daquele ano (pela data de saída pedida).
+      const ano = String(this.anoTrabalho.ano());
+      const pedidos = await this.desligamentoService.listar();
+      this.pedidosDesligamento.set(
+        this.anoTrabalho.foraDoPadrao() ? pedidos.filter((p) => p.dataSaida.startsWith(ano)) : pedidos,
+      );
     } catch {
       this.pedidosDesligamento.set([]);
     }
@@ -990,7 +996,17 @@ export class Assistidos implements OnInit {
       .get<VinculoTurmaAssistidoResponseDTO[]>(`${this.apiAssistidos}/${assistidoId}/turmas`)
       .subscribe({
         next: (historico) => {
-          this.historicoTurmasAssistido.set(historico);
+          // Em outro ano de trabalho, só os grupos daquele ano (vínculo antigo sem matrícula: pelas datas).
+          const ano = this.anoTrabalho.ano();
+          this.historicoTurmasAssistido.set(
+            this.anoTrabalho.foraDoPadrao()
+              ? historico.filter((v) =>
+                  v.ano != null
+                    ? v.ano === ano
+                    : v.dataEntrada <= `${ano}-12-31` && (v.dataSaida == null || v.dataSaida >= `${ano}-01-01`),
+                )
+              : historico,
+          );
           this.historicoTurmasCarregado = true;
           this.carregandoHistoricoTurmas.set(false);
         },

@@ -48,6 +48,11 @@ export class Chamada implements OnInit {
   });
   /** Ano que já passou: a chamada abre no último dia daquele ano letivo, para consulta. */
   readonly anoPassado = computed(() => this.anoTrabalho.ano() < this.anoCorrente);
+  /** As setas e o seletor de data não saem do ano escolhido no topo. */
+  readonly limitesDoAno = computed(() => {
+    const ano = this.anoTrabalho.ano();
+    return { min: `${ano}-01-01`, max: `${ano}-12-31` };
+  });
   private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
     this.aba.set('dia');
     this.dataSelecionada.set(this.diaPadraoDoAno());

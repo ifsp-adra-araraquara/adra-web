@@ -28,11 +28,11 @@
         </div>
         <div class="field">
           <label for="filtro-inicio">De</label>
-          <input id="filtro-inicio" class="input" type="date" name="dataInicioFiltro" [(ngModel)]="dataInicioFiltro" />
+          <input id="filtro-inicio" class="input" type="date" name="dataInicioFiltro" [min]="anoTrabalho.ano() + '-01-01'" [max]="anoTrabalho.ano() + '-12-31'" [(ngModel)]="dataInicioFiltro" />
         </div>
         <div class="field">
           <label for="filtro-fim">Até</label>
-          <input id="filtro-fim" class="input" type="date" name="dataFimFiltro" [(ngModel)]="dataFimFiltro" />
+          <input id="filtro-fim" class="input" type="date" name="dataFimFiltro" [min]="anoTrabalho.ano() + '-01-01'" [max]="anoTrabalho.ano() + '-12-31'" [(ngModel)]="dataFimFiltro" />
         </div>
       </div>
 

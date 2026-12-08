@@ -103,6 +103,16 @@ export class Painel implements OnInit {
     return texto.charAt(0).toUpperCase() + texto.slice(1);
   });
   readonly ehMesAtual = computed(() => this.mes() >= this.ultimoMes());
+  /** Navegação só dentro do ano de trabalho: o mês anterior a janeiro é de outro ano. */
+  readonly ehPrimeiroMes = computed(() => this.mes() <= `${this.anoTrabalho.ano()}-01`);
+  /** Ano diferente do atual: os blocos de "hoje" (avisos, aniversários, atividade) são de agora, então saem. */
+  readonly outroAno = computed(() => this.anoTrabalho.ano() !== this.anoCorrente);
+  /** Tendência só com os meses do mesmo ano. */
+  readonly tendenciaDoAno = computed(() => {
+    const pontos = this.mensal()?.tendencia;
+    const ano = this.mes().slice(0, 4);
+    return pontos ? pontos.filter((p) => p.mes.startsWith(ano)) : null;
+  });
   readonly tituloMes = computed(() => nomeMes(this.mes()));
   readonly atualizadoAs = computed(() => this.mensal()?.geradoEm?.slice(11, 16) ?? '');
 
@@ -121,7 +131,8 @@ export class Painel implements OnInit {
     const total = niveis.reduce((s, n) => s + n.valor, 0);
     return {
       total,
-      variacao: variacao(total - d.totalMesAnterior, m.mes, '', false),
+      // Janeiro não se compara com dezembro: cada ano fica separado.
+      variacao: m.mes.endsWith('-01') ? null : variacao(total - d.totalMesAnterior, m.mes, '', false),
       segmentos: niveis.map((n) => ({
         ...n,
         rotulo: NIVEIS_DISCIPLINARES[n.nivel].plural,
@@ -177,7 +188,7 @@ export class Painel implements OnInit {
     const [ano, m] = this.mes().split('-').map(Number);
     const total = ano * 12 + (m - 1) + delta;
     const novo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
-    if (novo > this.ultimoMes()) return;
+    if (novo > this.ultimoMes() || novo < `${this.anoTrabalho.ano()}-01`) return;
     this.mes.set(novo);
     this.carregarMes();
   }

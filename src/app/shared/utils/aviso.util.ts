@@ -62,7 +62,8 @@ export function rotaDoAviso(aviso: AvisoDTO, soChamada = false): { comandos: (st
     case 'semanario':
       return { comandos: ['/oficinas'] };
     case 'cadastro':
-      if (aviso.tipo === 'PRE_CADASTRO_PENDENTE') return { comandos: ['/pre-cadastros'] };
+      // As inscrições pendentes são do ano das inscrições abertas (ex.: 2027 em dezembro): a tela troca para ele.
+      if (aviso.tipo === 'PRE_CADASTRO_PENDENTE') return { comandos: ['/pre-cadastros'], queryParams: { ano: 'inscricao' } };
       if (aviso.tipo === 'DESLIGAMENTO_SOLICITADO') return { comandos: ['/assistidos'], queryParams: { desligamentos: 1 } };
       return { comandos: ['/assistidos'] };
   }

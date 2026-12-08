@@ -1,13 +1,13 @@
 <div class="grade-topo">
   <div class="mes-nav" role="group" aria-label="Mês">
-    <button type="button" class="mes-btn" aria-label="Mês anterior" (click)="mudarMes(-1)">
+    <button type="button" class="mes-btn" aria-label="Mês anterior" [disabled]="ehJaneiro()" (click)="mudarMes(-1)">
       <app-icon name="chevron-left" />
     </button>
     <h2 class="mes-titulo" aria-live="polite">{{ tituloMes() }}</h2>
-    <button type="button" class="mes-btn" aria-label="Próximo mês" (click)="mudarMes(1)">
+    <button type="button" class="mes-btn" aria-label="Próximo mês" [disabled]="ehDezembro()" (click)="mudarMes(1)">
       <app-icon name="chevron-right" />
     </button>
-    @if (!ehMesAtual()) {
+    @if (mostrarMesAtual()) {
       <button type="button" class="btn-link" (click)="irParaMesAtual()">Mês atual</button>
     }
   </div>

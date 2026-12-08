@@ -14,4 +14,6 @@ export interface VinculoTurmaAssistidoResponseDTO {
   dataEntrada: string;
   dataSaida: string | null;
   status: StatusGeral;
+  /** Ano da matrícula do vínculo (null em vínculo antigo, sem matrícula). */
+  ano?: number | null;
 }

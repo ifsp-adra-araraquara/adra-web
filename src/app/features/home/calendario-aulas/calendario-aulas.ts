@@ -106,6 +106,8 @@ export class CalendarioAulas implements OnInit {
     plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
     initialView: this.visualizacao(),
     initialDate: this.dataInicialDoAno,
+    // Só o ano escolhido no topo: as setas não passam para outro ano.
+    validRange: { start: `${this.anoTrabalho.ano()}-01-01`, end: `${this.anoTrabalho.ano() + 1}-01-01` },
     locale: 'pt-br',
     headerToolbar: { left: 'prev,next title', center: '', right: 'today' },
     buttonText: { today: 'Hoje' },

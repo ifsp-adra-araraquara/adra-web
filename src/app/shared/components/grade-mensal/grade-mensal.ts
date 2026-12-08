@@ -55,6 +55,8 @@ export class GradeMensal {
     return `${NOMES_MES[mes - 1]} ${ano}`;
   });
   readonly ehMesAtual = computed(() => this.mes() === this.hoje.slice(0, 7));
+  /** "Mês atual" só aparece dentro do ano atual (não leva para outro ano). */
+  readonly mostrarMesAtual = computed(() => !this.ehMesAtual() && this.mes().startsWith(this.hoje.slice(0, 4)));
 
   readonly colunas = computed(() => this.grade()?.colunas ?? []);
 
@@ -76,10 +78,16 @@ export class GradeMensal {
     });
   }
 
+  /** As setas não saem do ano: cada ano fica separado (outro ano se escolhe no topo). */
+  readonly ehJaneiro = computed(() => this.mes().endsWith('-01'));
+  readonly ehDezembro = computed(() => this.mes().endsWith('-12'));
+
   mudarMes(delta: number): void {
     const [ano, mes] = this.mes().split('-').map(Number);
     const total = ano * 12 + (mes - 1) + delta;
-    this.mes.set(`${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`);
+    const novo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+    if (novo.slice(0, 4) !== String(ano)) return;
+    this.mes.set(novo);
   }
 
   irParaMesAtual(): void {
