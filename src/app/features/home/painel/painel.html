@@ -2,14 +2,15 @@
   <!-- ======================= Cabeçalho + filtros ======================= -->
   <header class="topo">
     <div class="topo-texto">
-      <p class="topo-rotulo">Painel</p>
+      <p class="topo-rotulo">Painel @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</p>
       <h1 id="painel-titulo">{{ saudacao() }}</h1>
       <p class="topo-sub">
         <span>{{ dataHoje() }}</span>
-        @if (atualizadoAs()) { <span class="topo-ponto" aria-hidden="true">·</span><span>dados de {{ tituloMes() }}, atualizados às {{ atualizadoAs() }}</span> }
+        @if (atualizadoAs() && !previa()) { <span class="topo-ponto" aria-hidden="true">·</span><span>dados de {{ tituloMes() }}, atualizados às {{ atualizadoAs() }}</span> }
       </p>
     </div>
 
+    @if (!previa()) {
     <div class="filtros" role="group" aria-label="Filtros do painel">
       <label class="filtro-oficina">
         <span class="sr-only">Oficina</span>
@@ -36,9 +37,10 @@
         <app-icon name="rotate-ccw" [size]="16" />
       </button>
     </div>
+    }
   </header>
 
-  @if (erroMes()) {
+  @if (erroMes() && !previa()) {
     <div class="aviso aviso-erro" role="alert">
       <app-icon name="alert-circle" [size]="16" />
       <span>{{ erroMes() }}</span>
@@ -46,13 +48,16 @@
     </div>
   }
 
-  @if (mensal() || !erroMes()) {
+  @if (!previa() && (mensal() || !erroMes())) {
     <app-painel-indicadores class="indicadores" [class.carregando]="carregandoMes() && !!mensal()" [mensal]="mensal()" />
   }
 
   <div class="layout" [class.carregando]="carregandoMes() && !!mensal()" [attr.aria-busy]="carregandoMes()">
     <!-- ======================= Coluna principal: análise do mês ======================= -->
     <div class="principal">
+      @if (previa()) {
+        <app-painel-previa class="bloco" />
+      } @else {
 
       <app-painel-tendencia class="tendencia" [pontos]="mensal()?.tendencia ?? null" />
       <app-painel-turmas class="turmas" [dados]="mensal()?.turmas ?? null" [mes]="mes()" [filtrado]="oficinaId() != null" />
@@ -96,6 +101,7 @@
           <div class="esq esq-curto" aria-hidden="true"></div>
         }
       </section>
+      }
     </div>
 
     <!-- ======================= Coluna lateral: hoje ======================= -->
@@ -103,6 +109,7 @@
 
       <app-painel-atencao class="atencao" [hoje]="hoje()" [erro]="erroHoje()" />
 
+      @if (!previa()) {
       <!-- Disciplina do mês -->
       <section class="bloco disciplina" aria-labelledby="disciplina-titulo">
         <header class="bloco-topo">
@@ -133,6 +140,7 @@
           <div class="esq esq-curto" aria-hidden="true"></div>
         }
       </section>
+      }
 
       <!-- Esta semana -->
       @if (hoje(); as h) {

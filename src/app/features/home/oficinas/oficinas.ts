@@ -1,4 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -75,6 +76,8 @@ export class Oficinas implements OnInit {
   private http = inject(HttpClient);
   private semanarioService = inject(SemanarioService);
   private authService = inject(AuthService);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => this.carregarResumo());
 
   /** Só a coordenação remove semanários (a API confere de novo). */
   readonly isCoordenador = computed(() => this.authService.currentProfile() === Role.COORD);
@@ -192,7 +195,7 @@ export class Oficinas implements OnInit {
   }
 
   private carregarResumo(): void {
-    this.http.get<OficinaResumoDTO[]>(`${this.apiOficinas}/resumo`).subscribe({
+    this.http.get<OficinaResumoDTO[]>(`${this.apiOficinas}/resumo`, { params: this.anoTrabalho.paramAno() }).subscribe({
       next: (lista) => this.resumoPorOficina.set(new Map(lista.map((r) => [r.oficinaId, r]))),
       error: (erro) => console.error('Erro ao carregar o resumo das oficinas:', erro),
     });

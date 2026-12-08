@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { OficinaOpcao, PainelService } from '../../../core/painel.service';
 import { AtividadePainel, PainelHojeDTO, PainelMensalDTO } from '../../../shared/models/painel/Painel';
 import { hojeISO } from '../../../shared/utils/aula.util';
@@ -11,6 +12,7 @@ import { PainelAtencao } from './painel-atencao';
 import { PainelIndicadores } from './painel-indicadores';
 import { PainelTendencia } from './painel-tendencia';
 import { PainelTurmas } from './painel-turmas';
+import { PainelPrevia } from './painel-previa';
 import { dataCurta, nomeMes, variacao } from './painel.util';
 
 /**
@@ -50,7 +52,7 @@ const SEM_FAIXA = 'Sem faixa';
  */
 @Component({
   selector: 'app-painel',
-  imports: [Avatar, Icon, PainelAtencao, PainelIndicadores, PainelTendencia, PainelTurmas],
+  imports: [Avatar, Icon, PainelAtencao, PainelIndicadores, PainelPrevia, PainelTendencia, PainelTurmas],
   templateUrl: './painel.html',
   styleUrls: ['./painel-base.css', './painel.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,7 +62,22 @@ export class Painel implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+
   private readonly mesAtual = hojeISO().slice(0, 7);
+  private readonly anoCorrente = Number(this.mesAtual.slice(0, 4));
+
+  /** Ano de trabalho que ainda não começou: no lugar dos números do mês, a prévia do ano. */
+  readonly previa = computed(() => this.anoTrabalho.ano() > this.anoCorrente);
+  /** Último mês navegável: o atual, ou dezembro de um ano de trabalho que já passou. */
+  private readonly ultimoMes = computed(() => {
+    const ano = this.anoTrabalho.ano();
+    return ano < this.anoCorrente ? `${ano}-12` : this.mesAtual;
+  });
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    this.mes.set(this.ultimoMes());
+    if (!this.previa()) this.carregarMes();
+  });
 
   readonly mes = signal(this.mesAtual);
   readonly oficinaId = signal<number | null>(null);
@@ -85,7 +102,7 @@ export class Painel implements OnInit {
     const texto = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     return texto.charAt(0).toUpperCase() + texto.slice(1);
   });
-  readonly ehMesAtual = computed(() => this.mes() === this.mesAtual);
+  readonly ehMesAtual = computed(() => this.mes() >= this.ultimoMes());
   readonly tituloMes = computed(() => nomeMes(this.mes()));
   readonly atualizadoAs = computed(() => this.mensal()?.geradoEm?.slice(11, 16) ?? '');
 
@@ -152,14 +169,15 @@ export class Painel implements OnInit {
   async ngOnInit(): Promise<void> {
     this.carregarHoje();
     this.painelService.oficinas().then((o) => this.oficinas.set(o)).catch(() => this.oficinas.set([]));
-    await this.carregarMes();
+    this.mes.set(this.ultimoMes());
+    if (!this.previa()) await this.carregarMes();
   }
 
   mudarMes(delta: number): void {
     const [ano, m] = this.mes().split('-').map(Number);
     const total = ano * 12 + (m - 1) + delta;
     const novo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
-    if (novo > this.mesAtual) return;
+    if (novo > this.ultimoMes()) return;
     this.mes.set(novo);
     this.carregarMes();
   }

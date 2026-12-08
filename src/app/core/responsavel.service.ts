@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -19,8 +19,9 @@ export class ResponsavelService {
     return this.http.put<ResponsavelResponseDTO>(`${this.baseUrl}/${id}`, dto);
   }
 
-  listar(): Observable<ResponsavelResponseDTO[]> {
-    return this.http.get<ResponsavelResponseDTO[]>(this.baseUrl);
+  /** {@code params} leva o ano de trabalho (ver AnoTrabalhoService.paramAno). */
+  listar(params?: HttpParams): Observable<ResponsavelResponseDTO[]> {
+    return this.http.get<ResponsavelResponseDTO[]>(this.baseUrl, { params });
   }
 
   /** Assistidos vinculados — pedido só quando a ficha do responsável é aberta. */
