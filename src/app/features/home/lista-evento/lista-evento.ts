@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -29,7 +30,9 @@ import { OrdemLista, montarBlocos } from './lista-evento.util';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="ferramentas no-print">
-      <h1 class="titulo-tela">Lista para evento ou passeio</h1>
+      <h1 class="titulo-tela">
+        Lista para evento ou passeio @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }
+      </h1>
 
       <div class="form-row">
         <app-input label="Título do evento ou passeio" placeholder="Ex.: Passeio ao zoológico" [ngModel]="titulo()" (ngModelChange)="titulo.set($event)" />
@@ -209,6 +212,8 @@ export class ListaEvento implements OnInit {
   private readonly service = inject(ListaEventoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => this.carregar());
 
   protected readonly formatarTelefone = formatarTelefone;
   protected readonly opcoesOrdem: SelectOption<OrdemLista>[] = [

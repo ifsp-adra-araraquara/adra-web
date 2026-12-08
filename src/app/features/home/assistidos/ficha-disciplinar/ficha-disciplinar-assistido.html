@@ -17,7 +17,7 @@
         </li>
       }
     </ul>
-    @if (ehCoordenador() && temAtivos()) {
+    @if (ehCoordenador() && temAtivos() && !anoTrabalho.foraDoPadrao()) {
       <app-button variant="danger" size="sm" (click)="mostrarZerar.set(true)">
         <app-icon name="rotate-ccw" [size]="16" /> Zerar contagem
       </app-button>

@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AnoTrabalhoService } from './ano-trabalho.service';
 import {
   FichaDisciplinarDTO,
   FiltroRegistrosDisciplinares,
@@ -23,6 +24,8 @@ import {
 @Injectable({ providedIn: 'root' })
 export class DisciplinarService {
   private readonly http = inject(HttpClient);
+  /** Lista e ficha seguem o ano de trabalho do topo (a API ignora para quem não troca o ano). */
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
   private readonly api = `${environment.apiUrl}/api`;
 
   listarMotivos(incluirInativos = false): Promise<MotivoDisciplinarDTO[]> {
@@ -39,7 +42,7 @@ export class DisciplinarService {
   }
 
   listar(filtro: FiltroRegistrosDisciplinares): Promise<PaginaRegistrosDisciplinares> {
-    let params = new HttpParams()
+    let params = this.anoTrabalho.paramAno()
       .set('pagina', filtro.pagina ?? 0)
       .set('tamanho', filtro.tamanho ?? 20)
       .set('somentePendencias', !!filtro.somentePendencias)
@@ -57,7 +60,11 @@ export class DisciplinarService {
   }
 
   buscarFicha(assistidoId: number): Promise<FichaDisciplinarDTO> {
-    return firstValueFrom(this.http.get<FichaDisciplinarDTO>(`${this.api}/assistidos/${assistidoId}/disciplinar`));
+    return firstValueFrom(
+      this.http.get<FichaDisciplinarDTO>(`${this.api}/assistidos/${assistidoId}/disciplinar`, {
+        params: this.anoTrabalho.paramAno(),
+      }),
+    );
   }
 
   buscarRegistro(registroId: number): Promise<RegistroDisciplinarDTO> {

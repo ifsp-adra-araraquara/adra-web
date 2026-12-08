@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GradeMensal } from '../../../shared/components/grade-mensal/grade-mensal';
 import { Icon } from '../../../shared/components/icon/icon';
 import { hojeISO } from '../../../shared/utils/aula.util';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 
 /**
  * Página da grade mensal do grupo — a mesma `<app-grade-mensal>` da
@@ -21,9 +22,11 @@ export class GradeFrequenciaTurma implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  /** Sem mês na URL, abre no mês do ano de trabalho (o atual, no ano em curso). */
+  private readonly anoTrabalho = inject(AnoTrabalhoService);
 
   readonly turmaId = signal<number | null>(null);
-  readonly mes = signal(hojeISO().slice(0, 7));
+  readonly mes = signal(this.anoTrabalho.mesPadrao(hojeISO().slice(0, 7)));
   readonly nomeTurma = signal('');
 
   ngOnInit(): void {

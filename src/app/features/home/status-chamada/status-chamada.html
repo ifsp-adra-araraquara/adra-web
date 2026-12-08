@@ -6,7 +6,7 @@
   <header class="page-header">
     <div class="page-header-texto">
       <p class="eyebrow">Pedagógico</p>
-      <h1 id="status-chamada-titulo">Status das chamadas</h1>
+      <h1 id="status-chamada-titulo">Status das chamadas @if (anoTrabalho.foraDoPadrao()) { <span class="ano-titulo">{{ anoTrabalho.ano() }}</span> }</h1>
       <p class="page-intro">
         Dias de chamada de cada grupo no período, até hoje, e se a chamada foi lançada. Feriados e dias sem atividade não entram.
       </p>

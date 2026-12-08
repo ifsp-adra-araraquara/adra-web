@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth.service';
+import { AnoTrabalhoService } from '../../../../core/ano-trabalho.service';
 import { DisciplinarService } from '../../../../core/disciplinar.service';
 import { Role } from '../../../../shared/enum/role.enum';
 import { NIVEIS_DISCIPLINARES, ORDEM_NIVEIS } from '../../../../shared/enum/NivelDisciplinar';
@@ -29,6 +30,8 @@ export class FichaDisciplinarAssistido implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly disciplinarService = inject(DisciplinarService);
   private readonly router = inject(Router);
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => this.carregar());
 
   assistidoId = input.required<number>();
   nome = input.required<string>();

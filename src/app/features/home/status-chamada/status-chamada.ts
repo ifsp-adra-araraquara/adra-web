@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { AnoTrabalhoService } from '../../../core/ano-trabalho.service';
 import { HttpClient } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -44,8 +45,15 @@ export class StatusChamadaPainel implements OnInit {
   readonly erro = signal<string | null>(null);
 
   readonly turmaIdFiltro = signal<number | null>(null);
-  readonly dataInicioFiltro = signal<string>(primeiroDiaDoMesISO());
-  readonly dataFimFiltro = signal<string>(hojeISO());
+  /** Em outro ano de trabalho, abre no ano letivo inteiro daquele ano; no ano em curso, no mês até hoje. */
+  protected readonly anoTrabalho = inject(AnoTrabalhoService);
+  readonly dataInicioFiltro = signal<string>(this.anoTrabalho.periodoForaDoAnoCorrente()?.inicio ?? primeiroDiaDoMesISO());
+  readonly dataFimFiltro = signal<string>(this.anoTrabalho.periodoForaDoAnoCorrente()?.fim ?? hojeISO());
+  private readonly _aoTrocarAno = this.anoTrabalho.aoTrocar(() => {
+    const periodo = this.anoTrabalho.periodoForaDoAnoCorrente();
+    this.dataInicioFiltro.set(periodo?.inicio ?? primeiroDiaDoMesISO());
+    this.dataFimFiltro.set(periodo?.fim ?? hojeISO());
+  });
 
   readonly turmasOpcoes = computed<SelectOption<number>[]>(() =>
     this.turmas().map((t) => ({ value: t.turmaId, label: t.nomeTurma })),
