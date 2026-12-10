@@ -1,59 +1,178 @@
-# AdraWeb
+# adra-web
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.19.
+Front-end do **Sistema de Gestão da ADRA Araraquara**, desenvolvido em parceria com o IFSP.
 
-## Development server
+O sistema substitui as planilhas e fichas em papel da ADRA. Ele concentra num só lugar o pré-cadastro das famílias, a matrícula anual dos atendidos, a chamada por grupo, os semanários, o acompanhamento disciplinar e os indicadores do projeto.
 
-To start a local development server, run:
+**Status:** em produção em [sistema.adraararaquara.org](https://sistema.adraararaquara.org), com manutenção ativa.
+
+A API correspondente está em [adra-api](https://github.com/ifsp-adra-araraquara/adra-api).
+
+## Sumário
+
+- [Funcionalidades](#funcionalidades)
+- [Perfis de acesso](#perfis-de-acesso)
+- [Stack](#stack)
+- [Arquitetura](#arquitetura)
+- [Rodando localmente](#rodando-localmente)
+- [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Testes](#testes)
+- [Build e deploy](#build-e-deploy)
+- [Estrutura de pastas](#estrutura-de-pastas)
+- [Contribuindo](#contribuindo)
+- [Licença](#licença)
+
+## Funcionalidades
+
+| Área | O que faz |
+| --- | --- |
+| **Pré-cadastro** | Formulário público para as famílias, protegido por Cloudflare Turnstile. A equipe revisa e converte o pré-cadastro em atendido. |
+| **Atendidos e Responsáveis** | Ficha cadastral, ficha social, matrícula e rematrícula anual, importação em lote (CSV/XLSX), pedidos de desligamento e controle do prazo de guarda dos dados. |
+| **Grupos e Oficinas** | Vínculo dos atendidos aos grupos por período, dias de chamada de cada grupo e oficinas. |
+| **Chamada** | Chamada por grupo e dia, situação das chamadas pendentes, grade mensal de frequência e lista para impressão. |
+| **Calendário** | Feriados, exceções, notas e período do ano letivo. Fora do ano letivo, não há chamada. |
+| **Semanários** | Planejamento semanal por grupo, com versão para impressão. |
+| **Disciplinar** | Registro de ocorrências por nível, ficha do atendido e documento para impressão. |
+| **Painel** | Indicadores do mês: frequência, ocupação, aniversariantes e avisos. |
+| **Notificações** | Sino na plataforma e resumo diário por e-mail. |
+| **Ano de trabalho** | Coordenação e Assistência Social escolhem o ano no topo da tela. Cada tela mostra apenas os dados daquele ano. |
+| **Usuários e acesso** | Convite por e-mail, perfis, redefinição de senha e tour guiado de primeiro acesso. |
+
+## Perfis de acesso
+
+| Perfil | Acesso principal |
+| --- | --- |
+| Coordenador | Todo o sistema. Com a flag **Administrador**, também gerencia usuários. |
+| Assistente Social | Atendidos, responsáveis, pré-cadastros, grupos e disciplinar. |
+| Educador Social | Chamada, Calendário e registro de ocorrências. |
+| Oficineiro | Suas oficinas. |
+
+As rotas são protegidas no front por guards em `src/app/core/guards`. A autorização definitiva é sempre feita pela API.
+
+## Stack
+
+- **Angular 21**: componentes standalone, signals e `OnPush`.
+- **Tailwind CSS 4**: estilos.
+- **FullCalendar**: calendário de aulas.
+- **Supabase JS**: login e sessão. A API emite o token próprio do sistema.
+- **ExcelJS e Papa Parse**: importação e exportação de planilhas.
+- **driver.js**: tour de primeiro acesso.
+- **Vitest e jsdom**: testes unitários.
+- **@ngx-env/builder**: variáveis `NG_APP_*` em tempo de build.
+- **Cloudflare**: hospedagem (`wrangler.jsonc`).
+
+## Arquitetura
+
+![Arquitetura do Sistema ADRA](docs/arquitetura.png)
+
+O navegador fala com dois serviços:
+
+- o **Supabase Auth**, só para o login;
+- a **API Spring Boot**, para todo o resto.
+
+Depois do login, o `auth.interceptor` anexa o token emitido pela API em cada requisição.
+
+## Rodando localmente
+
+### Pré-requisitos
+
+- Node.js 22.12 ou superior, com npm 11.
+- A [adra-api](https://github.com/ifsp-adra-araraquara/adra-api) rodando localmente, com o Supabase local (`make up`, `make run` e `make seed`).
+
+### Passo a passo
 
 ```bash
-ng serve
+git clone https://github.com/ifsp-adra-araraquara/adra-web.git
+cd adra-web
+npm install
+cp .env.example .env.local   # ajuste para o Supabase local (veja abaixo)
+npm start                    # http://localhost:4200
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+No `.env.local`:
 
-## Code scaffolding
+- aponte `NG_APP_SUPABASE_URL` para `http://127.0.0.1:54321`;
+- copie para `NG_APP_SUPABASE_ANON_KEY` a chave *publishable* que o `supabase status` mostra na pasta da API.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Entre com um dos usuários fictícios criados pelo `make seed`, por exemplo `coordenador@adra.com`, senha `mudar123`. A lista completa está no README da API.
+
+## Variáveis de ambiente
+
+As variáveis são lidas em tempo de build pelo `@ngx-env/builder`.
+
+- Só entram no bundle as variáveis com o prefixo `NG_APP_`.
+- Se uma variável não for definida, vale o padrão de `src/environments/environment.ts`.
+- Os arquivos `.env*` não vão para o git, com exceção do `.env.example`.
+
+| Variável | Descrição | Padrão |
+| --- | --- | --- |
+| `NG_APP_API_URL` | URL base da API | `http://localhost:8080` |
+| `NG_APP_SUPABASE_URL` | URL do projeto Supabase | Supabase de stage |
+| `NG_APP_SUPABASE_ANON_KEY` | Chave pública (*publishable*) do Supabase | Chave de stage |
+| `NG_APP_TURNSTILE_SITE_KEY` | Site key do Turnstile no pré-cadastro | Chave de teste da Cloudflare |
+
+> [!WARNING]
+> Tudo o que está em `NG_APP_*` fica **público** no bundle. Nunca coloque ali a `service_role` do Supabase, senhas ou tokens privados.
+
+## Testes
 
 ```bash
-ng generate component component-name
+npm test -- --watch=false
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+> [!NOTE]
+> No Node 25 ou superior, rode com `NODE_OPTIONS="--no-experimental-webstorage"`. Sem essa opção, o `localStorage` nativo do Node entra em conflito com o do jsdom.
+
+Os testes ficam ao lado de cada arquivo, como `*.spec.ts`.
+
+## Build e deploy
 
 ```bash
-ng generate --help
+npm run build   # gera dist/adra-web/browser
 ```
 
-## Building
+A aplicação é publicada na **Cloudflare**. A configuração está em `wrangler.jsonc`, com fallback de SPA para o roteamento do Angular. Os cabeçalhos de segurança ficam em `public/_headers`.
 
-To build the project run:
+Para publicar manualmente:
 
 ```bash
-ng build
+npm run build && npx wrangler deploy
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Quando o deploy inclui mudança na API, publique a **API primeiro** e o front depois.
 
-## Running unit tests
+## Estrutura de pastas
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
+```text
+src/
+├── app/
+│   ├── core/          # serviços singleton, interceptor, guards e layout (topo, menu, seletor de ano)
+│   ├── features/      # telas, carregadas sob demanda (lazy loading)
+│   │   ├── home/      # área logada: atendidos, chamada, painel, disciplinar...
+│   │   ├── login/
+│   │   └── pre-cadastro/  # formulário público
+│   └── shared/        # componentes, modelos, utilitários e validadores reutilizáveis
+├── environments/      # leitura das variáveis NG_APP_*
+└── styles.css         # Tailwind e tokens visuais
 ```
 
-## Running end-to-end tests
+## Contribuindo
 
-For end-to-end (e2e) testing, run:
+1. Abra uma issue descrevendo a demanda ou a melhoria.
+2. Crie uma branch a partir da `main`: `feature/...`, `fix/...` ou `bugfix/...`.
+3. Rode os testes antes de abrir o PR.
+4. Use mensagens de commit no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/), por exemplo `feat(chamada): ...` ou `fix(painel): ...`.
+5. Abra o pull request para a `main`, com a descrição da mudança e prints das telas alteradas.
 
-```bash
-ng e2e
-```
+**Convenções do projeto:**
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+- Componentes standalone com `input()`, `output()`, signals e `ChangeDetectionStrategy.OnPush`.
+- Controle de fluxo nativo (`@if`, `@for`), sem `ngClass` nem `ngStyle`.
+- Acessibilidade WCAG AA.
+- Vocabulário da ADRA nas telas:
+  - **Atendido**, **Grupo**, **Educador Social**, **Semanário**;
+  - nunca "aluno" ou "professor".
 
-## Additional Resources
+## Licença
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Este repositório ainda não tem licença definida. Até que uma seja adicionada, todos os direitos ficam reservados aos autores e à ADRA Araraquara.
