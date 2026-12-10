@@ -59,16 +59,17 @@ As rotas são protegidas no front por guards em `src/app/core/guards`. A autoriz
 - **driver.js**: tour de primeiro acesso.
 - **Vitest e jsdom**: testes unitários.
 - **@ngx-env/builder**: variáveis `NG_APP_*` em tempo de build.
-- **Cloudflare**: hospedagem (`wrangler.jsonc`).
+- **Cloudflare Pages e Turnstile**: hospedagem e proteção antirrobô do pré-cadastro.
 
 ## Arquitetura
 
 ![Arquitetura do Sistema ADRA](docs/arquitetura.png)
 
-O navegador fala com dois serviços:
+O Angular roda no navegador e fala com três serviços:
 
-- o **Supabase Auth**, só para o login;
-- a **API Spring Boot**, para todo o resto.
+- o **Supabase**, para o login (Auth) e para baixar arquivos por URL assinada (Storage);
+- a **API Spring Boot** (`api.adraararaquara.org`, atrás do Caddy), para todo o resto;
+- o **Turnstile**, que gera o token antirrobô do pré-cadastro. A API valida esse token.
 
 Depois do login, o `auth.interceptor` anexa o token emitido pela API em cada requisição.
 
@@ -131,13 +132,14 @@ Os testes ficam ao lado de cada arquivo, como `*.spec.ts`.
 npm run build   # gera dist/adra-web/browser
 ```
 
-A aplicação é publicada na **Cloudflare**. A configuração está em `wrangler.jsonc`, com fallback de SPA para o roteamento do Angular. Os cabeçalhos de segurança ficam em `public/_headers`.
+A aplicação é publicada no **Cloudflare Pages**:
 
-Para publicar manualmente:
+- **Build automático:** o Pages faz o build a cada push no repositório. O merge na `main` publica em produção.
+- **Roteamento:** o `wrangler.jsonc` aponta para `dist/adra-web/browser` e faz o fallback de SPA para o roteamento do Angular.
+- **Cabeçalhos de segurança:** ficam em `public/_headers`.
+- **DNS:** é gerenciado no Wix. O domínio `sistema.adraararaquara.org` aponta para o Pages por CNAME.
 
-```bash
-npm run build && npx wrangler deploy
-```
+As variáveis `NG_APP_*` de produção ficam configuradas no painel do Pages.
 
 Quando o deploy inclui mudança na API, publique a **API primeiro** e o front depois.
 
