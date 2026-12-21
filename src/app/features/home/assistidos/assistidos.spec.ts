@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { Assistidos } from './assistidos';
 import { environment } from '../../../../environments/environment';
 import { AssistidoResponseDTO } from '../../../shared/models/assistido/AssistidoResponseDTO';
+import { TurmaResponseDTO } from '../../../shared/models/turma/TurmaResponseDTO';
 import { VinculoFamiliarResponseDTO } from '../../../shared/models/vinculoFamiliar/VinculoFamiliarResponseDTO';
 import { Escolaridade } from '../../../shared/enum/Escolaridade';
 
@@ -32,6 +33,21 @@ describe('Assistidos', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('trocar grupo lista só os ativos e o grupo atual do atendido, mesmo inativo', () => {
+    component.turmas.set([
+      { turmaId: 1, nomeTurma: 'Grupo A', ativo: false },
+      { turmaId: 2, nomeTurma: 'Grupo B', ativo: false },
+      { turmaId: 3, nomeTurma: 'Grupo C', ativo: true },
+    ] as TurmaResponseDTO[]);
+    component.assistidoEmEdicao.set({ turmaId: 1 } as AssistidoResponseDTO);
+
+    expect(component.turmaEdicaoOptions()).toEqual([
+      { value: null, label: 'Sem grupo' },
+      { value: 3, label: 'Grupo C' },
+      { value: 1, label: 'Grupo A (inativo)' },
+    ]);
   });
 
   it('ao editar responsável pela ficha, preserva os dados fora do form e salva o vínculo', async () => {

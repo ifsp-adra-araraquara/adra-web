@@ -15,6 +15,7 @@ import { Role } from '../../../shared/enum/role.enum';
 import { TurmaResponseDTO } from '../../../shared/models/turma/TurmaResponseDTO';
 import { hojeISO } from '../../../shared/utils/aula.util';
 import { mensagemErro } from '../../../shared/utils/erro-http.util';
+import { opcoesDeGrupo } from '../../../shared/utils/grupo.util';
 import { ListaFrequencia, montarListaFrequencia } from './lista-frequencia.util';
 
 /**
@@ -179,8 +180,8 @@ export class ListaFrequenciaPagina implements OnInit {
   protected readonly opcoesGrupo = computed<SelectOption<number>[]>(() =>
     this.turmas().length
       ? [
-          { value: TODOS, label: 'Todos os grupos (um por página)' },
-          ...this.turmas().map((t) => ({ value: t.turmaId, label: t.nomeTurma })),
+          { value: TODOS, label: 'Todos os grupos ativos (um por página)' },
+          ...opcoesDeGrupo(this.turmas()),
         ]
       : [],
   );
@@ -196,9 +197,7 @@ export class ListaFrequenciaPagina implements OnInit {
     if (this.auth.currentProfile() !== Role.EDUCADOR) {
       // "Todos os grupos" precisa da lista antes de carregar; um grupo só, não.
       const pedido = firstValueFrom(this.http.get<TurmaResponseDTO[]>(`${environment.apiUrl}/api/turmas`))
-        .then((turmas) =>
-          this.turmas.set(turmas.filter((t) => t.ativo).sort((a, b) => a.nomeTurma.localeCompare(b.nomeTurma, 'pt-BR'))),
-        )
+        .then((turmas) => this.turmas.set(turmas.sort((a, b) => a.nomeTurma.localeCompare(b.nomeTurma, 'pt-BR'))))
         .catch(() => this.turmas.set([]));
       if (this.turmaId() === TODOS) await pedido;
     }
@@ -237,7 +236,7 @@ export class ListaFrequenciaPagina implements OnInit {
     this.carregando.set(true);
     this.erro.set(null);
     try {
-      const ids = turmaId === TODOS ? this.turmas().map((t) => t.turmaId) : [turmaId];
+      const ids = turmaId === TODOS ? this.turmas().filter((t) => t.ativo).map((t) => t.turmaId) : [turmaId];
       if (!ids.length) throw new Error('sem grupos');
       // Um pedido por grupo, em paralelo (são poucos grupos ativos).
       const grades = await Promise.all(ids.map((id) => this.chamadaService.carregarGradeMensal(id, mes)));
