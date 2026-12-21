@@ -22,6 +22,7 @@ import { AssistidoContagemDTO } from '../../../shared/models/assistido/Assistido
 import { OficinaResponseDTO } from '../../../shared/models/oficina/OficinaResponseDTO';
 import { formatarTelefone } from '../../../shared/utils/mascara.util';
 import { cliqueEmElementoInterativo } from '../../../shared/utils/clique.util';
+import { opcoesDeGrupo } from '../../../shared/utils/grupo.util';
 import { TurmaResponseDTO } from '../../../shared/models/turma/TurmaResponseDTO';
 import { VinculoTurmaAssistidoResponseDTO } from '../../../shared/models/turma/VinculoTurmaAssistidoResponseDTO';
 import { FrequenciaDiaDTO } from '../../../shared/models/presenca/FrequenciaDiaDTO';
@@ -208,7 +209,7 @@ export class Assistidos implements OnInit {
     const turmas = oficinaId === '' ? this.turmas() : this.turmas().filter((t) => t.oficinaIds.includes(oficinaId));
     return [
       { value: '', label: 'Todos os grupos' },
-      ...turmas.map((turma) => ({ value: turma.turmaId, label: turma.nomeTurma })),
+      ...opcoesDeGrupo(turmas),
     ];
   });
 
@@ -217,10 +218,14 @@ export class Assistidos implements OnInit {
     ...this.oficinas().map((oficina) => ({ value: oficina.oficinaId, label: oficina.nomeOficina })),
   ]);
 
-  turmaEdicaoOptions = computed<SelectOption<number | null>[]>(() => [
-    { value: null, label: 'Sem grupo' },
-    ...this.turmas().map((turma) => ({ value: turma.turmaId, label: turma.nomeTurma })),
-  ]);
+  /** Só grupos ativos; o grupo atual do atendido continua na lista mesmo se foi inativado. */
+  turmaEdicaoOptions = computed<SelectOption<number | null>[]>(() => {
+    const turmaAtualId = this.assistidoEmEdicao()?.turmaId;
+    return [
+      { value: null, label: 'Sem grupo' },
+      ...opcoesDeGrupo(this.turmas().filter((turma) => turma.ativo || turma.turmaId === turmaAtualId)),
+    ];
+  });
 
   readonly parentescoOptions = PARENTESCO_OPTIONS;
   readonly sexoOptions = SEXO_OPTIONS;

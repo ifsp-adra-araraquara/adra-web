@@ -12,8 +12,9 @@ import { StatusChamadaDiaDTO } from '../../../shared/models/chamada/ChamadaGrupo
 import { TurmaResponseDTO } from '../../../shared/models/turma/TurmaResponseDTO';
 import { Table, TableColumn } from '../../../shared/components/table/table';
 import { Badge } from '../../../shared/components/badge/badge';
-import { Select, SelectOption } from '../../../shared/components/select/select';
+import { Select } from '../../../shared/components/select/select';
 import { hojeISO } from '../../../shared/utils/aula.util';
+import { opcoesDeGrupo } from '../../../shared/utils/grupo.util';
 import { Icon } from '../../../shared/components/icon/icon';
 import { TooltipDirective } from '../../../shared/components/tooltip/tooltip';
 
@@ -55,9 +56,7 @@ export class StatusChamadaPainel implements OnInit {
     this.dataFimFiltro.set(periodo?.fim ?? hojeISO());
   });
 
-  readonly turmasOpcoes = computed<SelectOption<number>[]>(() =>
-    this.turmas().map((t) => ({ value: t.turmaId, label: t.nomeTurma })),
-  );
+  readonly turmasOpcoes = computed(() => opcoesDeGrupo(this.turmas()));
 
   readonly chamadas = computed(() => {
     const turmaId = this.turmaIdFiltro();
@@ -84,8 +83,7 @@ export class StatusChamadaPainel implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const turmas = await firstValueFrom(this.http.get<TurmaResponseDTO[]>(`${this.api}/api/turmas`));
-      this.turmas.set([...turmas].sort((a, b) => a.nomeTurma.localeCompare(b.nomeTurma)));
+      this.turmas.set(await firstValueFrom(this.http.get<TurmaResponseDTO[]>(`${this.api}/api/turmas`)));
     } catch {
       this.erro.set('Não foi possível carregar os grupos.');
     }
